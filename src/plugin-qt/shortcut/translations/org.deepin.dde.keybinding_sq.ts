@@ -7,11 +7,11 @@
     </message>
     <message>
         <source>Terminal</source>
-        <translation type="unfinished"/>
+        <translation>Terminal</translation>
     </message>
     <message>
         <source>Swipe down with four fingers</source>
-        <translation type="unfinished"/>
+        <translation>Fërkojeni për poshtë me katër gishta</translation>
     </message>
     <message>
         <source>Swipe down with three fingers</source>
@@ -203,19 +203,19 @@
     </message>
     <message>
         <source>Select next task</source>
-        <translation type="unfinished"/>
+        <translation>Përzgjidhni punën pasuese</translation>
     </message>
     <message>
         <source>Select previous task</source>
-        <translation type="unfinished"/>
+        <translation>Përzgjidhni punën e mëparshme</translation>
     </message>
     <message>
         <source>Select next window of current application</source>
-        <translation type="unfinished"/>
+        <translation>Përzgjidhni dritaren pasuese të aplikacionit të tanishëm</translation>
     </message>
     <message>
         <source>Select previous window of current application</source>
-        <translation type="unfinished"/>
+        <translation>Përzgjidhni dritaren e mëparshme të aplikacionit të tanishëm</translation>
     </message>
 </context>
 </TS>
