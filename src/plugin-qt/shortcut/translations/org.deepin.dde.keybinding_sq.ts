@@ -87,11 +87,11 @@
     </message>
     <message>
         <source>Show desktop</source>
-        <translation type="unfinished"/>
+        <translation>Shfaq desktopin</translation>
     </message>
     <message>
         <source>Hide desktop</source>
-        <translation type="unfinished"/>
+        <translation>Fshihe desktopin</translation>
     </message>
     <message>
         <source>Show/hide grand search</source>
@@ -99,19 +99,19 @@
     </message>
     <message>
         <source>Show/hide launcher</source>
-        <translation type="unfinished"/>
+        <translation>Shfaq/fshih nisës</translation>
     </message>
     <message>
         <source>Show/hide clipboard</source>
-        <translation type="unfinished"/>
+        <translation>Shfaq/fshih të papastrën</translation>
     </message>
     <message>
         <source>Show/hide notification center</source>
-        <translation type="unfinished"/>
+        <translation>Shfaq/fshih qendër njoftimesh</translation>
     </message>
     <message>
         <source>Disable</source>
-        <translation type="unfinished"/>
+        <translation>Çaktivizoje</translation>
     </message>
     <message>
         <source>Custom</source>
@@ -119,19 +119,19 @@
     </message>
     <message>
         <source>Accessibility</source>
-        <translation type="unfinished"/>
+        <translation>Mjete Ndihmuese</translation>
     </message>
     <message>
         <source>Text to speech</source>
-        <translation type="unfinished"/>
+        <translation>Tekst në të Folur</translation>
     </message>
     <message>
         <source>Speech to text</source>
-        <translation type="unfinished"/>
+        <translation>E folur në Tekst</translation>
     </message>
     <message>
         <source>Translation</source>
-        <translation type="unfinished"/>
+        <translation>Përkthim</translation>
     </message>
     <message>
         <source>None</source>
@@ -143,11 +143,11 @@
     </message>
     <message>
         <source>Notify</source>
-        <translation type="unfinished"/>
+        <translation>Njofto</translation>
     </message>
     <message>
         <source>Switch to workspace 1</source>
-        <translation type="unfinished"/>
+        <translation>Kalo te hapësira 1 e punës</translation>
     </message>
     <message>
         <source>Switch to workspace 2</source>
