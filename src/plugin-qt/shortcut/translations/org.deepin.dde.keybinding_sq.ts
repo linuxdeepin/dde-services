@@ -63,27 +63,27 @@
     </message>
     <message>
         <source>Current window left split</source>
-        <translation type="unfinished"/>
+        <translation>Ndarje majtas e dritares së tanishme</translation>
     </message>
     <message>
         <source>Current window right split</source>
-        <translation type="unfinished"/>
+        <translation>Ndarje djathtas e dritares së tanishme</translation>
     </message>
     <message>
         <source>Show multitasking view</source>
-        <translation type="unfinished"/>
+        <translation>Shfaq pamje shumëpunësh</translation>
     </message>
     <message>
         <source>Hide multitasking view</source>
-        <translation type="unfinished"/>
+        <translation>Fshihe pamjen shumëpunëshe</translation>
     </message>
     <message>
         <source>Switch to previous workspace</source>
-        <translation type="unfinished"/>
+        <translation>Kalo te hapësira e mëparshme e punës</translation>
     </message>
     <message>
         <source>Switch to next workspace</source>
-        <translation type="unfinished"/>
+        <translation>Kalo te hapësira pasuese e punës</translation>
     </message>
     <message>
         <source>Show desktop</source>
@@ -95,7 +95,7 @@
     </message>
     <message>
         <source>Show/hide grand search</source>
-        <translation type="unfinished"/>
+        <translation>Shfaq/fshih kërkimin e madh</translation>
     </message>
     <message>
         <source>Show/hide launcher</source>
