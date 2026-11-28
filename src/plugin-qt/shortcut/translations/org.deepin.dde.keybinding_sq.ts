@@ -15,23 +15,23 @@
     </message>
     <message>
         <source>Swipe down with three fingers</source>
-        <translation type="unfinished"/>
+        <translation>Fërkojeni për poshtë me tre gishta</translation>
     </message>
     <message>
         <source>Swipe left with four fingers</source>
-        <translation type="unfinished"/>
+        <translation>Fërkojeni për majtas me katër gishta</translation>
     </message>
     <message>
         <source>Swipe left with three fingers</source>
-        <translation type="unfinished"/>
+        <translation>Fërkojeni për majtas me tre gishta</translation>
     </message>
     <message>
         <source>Swipe right with four fingers</source>
-        <translation type="unfinished"/>
+        <translation>Fërkojeni për djathtas me katër gishta</translation>
     </message>
     <message>
         <source>Swipe right with three fingers</source>
-        <translation type="unfinished"/>
+        <translation>Fërkojeni për djathtas me tre gishta</translation>
     </message>
     <message>
         <source>Swipe up with four fingers</source>
