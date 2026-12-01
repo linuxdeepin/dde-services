@@ -1,3 +1,10 @@
+dde-services (6.2.2) unstable; urgency=medium
+
+  * chore: Sync release-line guard template
+  * fix(power): avoid 25s stall when blanking the screen
+
+ -- zhaofangxun <zhaofangxun@uniontech.com>  Tue, 01 Dec 2026 20:22:17 +0800
+
 dde-services (6.2.1) unstable; urgency=medium
 
   * fix: make power and ambient DConfig internals private
