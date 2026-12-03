@@ -1,4 +1,4 @@
 [D-BUS Service]
 Name=org.deepin.dde.Power1
-Exec=/usr/bin/deepin-service-manager -n org.deepin.dde.Power1
-SystemdService=deepin-service-plugin@org.deepin.dde.Power1.service
+Exec=/usr/bin/false
+SystemdService=deepin-service-group@dde.service
