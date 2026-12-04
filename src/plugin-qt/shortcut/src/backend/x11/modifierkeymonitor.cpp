@@ -7,14 +7,13 @@
 #include "modifierkeymonitor.h"
 
 #include <QDebug>
-#include <QMetaObject>
 
 #include <xcb/xcb.h>
 #include <xcb/xproto.h>
 #include <xcb/xinput.h>
-#include <X11/Xlib.h>
-#include <X11/Xlib-xcb.h>
-#include <X11/extensions/record.h>
+#include <xcb/record.h>
+#include <xcb/xcbext.h>
+#include <X11/extensions/recordconst.h>
 #include <X11/keysym.h>
 
 ModifierKeyMonitor::ModifierKeyMonitor(QObject *parent, bool allowRecord)
@@ -35,25 +34,9 @@ ModifierKeyMonitor::ModifierKeyMonitor(QObject *parent, bool allowRecord)
 
 ModifierKeyMonitor::~ModifierKeyMonitor()
 {
-    stop();
-    if (m_notifier)
-        m_notifier->setEnabled(false);
-    if (m_recordContext && m_controlDisplay) {
-        XRecordDisableContext(m_controlDisplay, m_recordContext);
-        XSync(m_controlDisplay, False);
-    }
-    if (m_keySymbols)
-        xcb_key_symbols_free(m_keySymbols);
-    if (m_keyConnection)
-        xcb_disconnect(m_keyConnection);
-    closeDataConnection();
+    cleanupRecordResources();
     if (m_eventConnection)
         xcb_disconnect(m_eventConnection);
-    if (m_recordContext && m_controlDisplay) {
-        freeContext();
-    }
-    if (m_controlDisplay)
-        XCloseDisplay(m_controlDisplay);
 }
 
 void ModifierKeyMonitor::start()
@@ -139,18 +122,22 @@ void ModifierKeyMonitor::notifyNonModifierKeyPressed()
 
 bool ModifierKeyMonitor::initializeRecord()
 {
-    m_controlDisplay = XOpenDisplay(nullptr);
-    if (!m_controlDisplay) {
+    m_recordControl = xcb_connect(nullptr, nullptr);
+    if (xcb_connection_has_error(m_recordControl)) {
         qCWarning(logShortcut) << "ModifierMonitor: failed to connect to X server for RECORD";
         return false;
     }
 
-    int major = 0;
-    int minor = 0;
-    if (!XRecordQueryVersion(m_controlDisplay, &major, &minor)) {
+    auto *version = xcb_record_query_version_reply(m_recordControl,
+            xcb_record_query_version(m_recordControl, RECORD_MAJOR_VERSION, RECORD_MINOR_VERSION),
+            nullptr);
+    if (!version) {
         qCWarning(logShortcut) << "ModifierMonitor: X RECORD extension is unavailable";
         return false;
     }
+    const auto major = version->major_version;
+    const auto minor = version->minor_version;
+    free(version);
 
     m_keyConnection = xcb_connect(nullptr, nullptr);
     if (!m_keyConnection || xcb_connection_has_error(m_keyConnection)) {
@@ -181,12 +168,22 @@ void ModifierKeyMonitor::cleanupRecordResources()
         xcb_disconnect(m_keyConnection);
         m_keyConnection = nullptr;
     }
-    if (m_recordContext && m_controlDisplay)
-        freeContext();
-    if (m_controlDisplay) {
-        XCloseDisplay(m_controlDisplay);
-        m_controlDisplay = nullptr;
+    if (m_recordControl) {
+        xcb_disconnect(m_recordControl);
+        m_recordControl = nullptr;
     }
+    m_recordContext = 0;
+}
+
+void ModifierKeyMonitor::handleRecordDisconnect()
+{
+    m_running = false;
+    m_available = false;
+    m_startRequested = false;
+    m_recordState = RecordState::Disabled;
+    m_transport = Transport::Unavailable;
+    m_state.reset();
+    cleanupRecordResources();
 }
 
 void ModifierKeyMonitor::fallbackToXInput2()
@@ -469,48 +466,32 @@ void ModifierKeyMonitor::handleRawKey(bool pressed, xcb_keycode_t keycode)
 
 bool ModifierKeyMonitor::createContext()
 {
-    XRecordRange *range = XRecordAllocRange();
-    if (!range) {
-        qCWarning(logShortcut) << "ModifierMonitor: failed to allocate RECORD range";
-        return false;
-    }
-    range->device_events.first = KeyPress;
-    range->device_events.last = ButtonRelease;
-
-    XRecordClientSpec clients[] = {XRecordAllClients};
-    m_recordContext = XRecordCreateContext(m_controlDisplay, 0, clients, 1, &range, 1);
-    XFree(range);
-    if (!m_recordContext) {
+    xcb_record_range_t range{};
+    range.device_events = {XCB_KEY_PRESS, XCB_BUTTON_RELEASE};
+    const xcb_record_client_spec_t clients[] = {XCB_RECORD_CS_ALL_CLIENTS};
+    const auto context = xcb_generate_id(m_recordControl);
+    // Confirm creation before the data connection uses the context ID.
+    const auto cookie = xcb_record_create_context_checked(m_recordControl, context,
+                                                          0, 1, 1, clients, &range);
+    auto *error = xcb_request_check(m_recordControl, cookie);
+    if (error || xcb_connection_has_error(m_recordControl)) {
+        free(error);
         qCWarning(logShortcut) << "ModifierMonitor: failed to create RECORD context";
         return false;
     }
-    // The context is created on the control connection and enabled on the
-    // data connection. Ensure the server has processed the create request
-    // before the second connection references that XID.
-    XSync(m_controlDisplay, False);
-
+    m_recordContext = context;
     return true;
-}
-
-void ModifierKeyMonitor::freeContext()
-{
-    if (!m_recordContext || !m_controlDisplay)
-        return;
-    XRecordFreeContext(m_controlDisplay, m_recordContext);
-    XSync(m_controlDisplay, False);
-    m_recordContext = 0;
 }
 
 bool ModifierKeyMonitor::openDataConnection()
 {
-    closeDataConnection();
-    m_dataDisplay = XOpenDisplay(nullptr);
-    if (!m_dataDisplay) {
+    m_recordData = xcb_connect(nullptr, nullptr);
+    if (xcb_connection_has_error(m_recordData)) {
         qCWarning(logShortcut) << "ModifierMonitor: failed to open RECORD data connection";
         return false;
     }
 
-    m_notifier = new QSocketNotifier(ConnectionNumber(m_dataDisplay),
+    m_notifier = new QSocketNotifier(xcb_get_file_descriptor(m_recordData),
                                      QSocketNotifier::Read, this);
     connect(m_notifier, &QSocketNotifier::activated,
             this, &ModifierKeyMonitor::handleEvents);
@@ -521,13 +502,14 @@ void ModifierKeyMonitor::closeDataConnection()
 {
     if (m_notifier) {
         m_notifier->setEnabled(false);
-        delete m_notifier;
+        m_notifier->deleteLater();
         m_notifier = nullptr;
     }
-    if (m_dataDisplay) {
-        XCloseDisplay(m_dataDisplay);
-        m_dataDisplay = nullptr;
+    if (m_recordData) {
+        xcb_disconnect(m_recordData);
+        m_recordData = nullptr;
     }
+    m_recordSequence = 0;
 }
 
 void ModifierKeyMonitor::enableContext()
@@ -542,47 +524,30 @@ void ModifierKeyMonitor::enableContext()
         return;
     }
 
-    // The callback can be invoked synchronously by EnableContextAsync, so the
-    // state must be visible before entering Xlib.
+    m_recordSequence = xcb_record_enable_context(m_recordData, m_recordContext).sequence;
     m_recordState = RecordState::Enabling;
-    if (!XRecordEnableContextAsync(m_dataDisplay, m_recordContext,
-                                   [](XPointer closure, XRecordInterceptData *data) {
-                                       auto *monitor = reinterpret_cast<ModifierKeyMonitor *>(closure);
-                                       if (monitor)
-                                           monitor->handleRecordedData(data);
-                                       else
-                                           XRecordFreeData(data);
-                                   },
-                                   reinterpret_cast<XPointer>(this))) {
+    if (!m_recordSequence || xcb_flush(m_recordData) <= 0) {
         qCWarning(logShortcut) << "ModifierMonitor: failed to enable RECORD context";
-        m_recordState = RecordState::Disabled;
         fallbackToXInput2();
-        return;
     }
-
-    m_notifier->setEnabled(true);
-    XFlush(m_dataDisplay);
-    // EnableContextAsync may already have pulled StartOfData into Xlib's
-    // userspace buffer. Process it now because the fd would no longer become
-    // readable and therefore would not wake the socket notifier.
-    XRecordProcessReplies(m_dataDisplay);
 }
 
 void ModifierKeyMonitor::disableContext()
 {
-    if (!m_controlDisplay || !m_recordContext
+    if (!m_recordControl || !m_recordContext
             || m_recordState != RecordState::Enabled) {
         return;
     }
 
     m_running = false;
     m_recordState = RecordState::Disabling;
-    if (!XRecordDisableContext(m_controlDisplay, m_recordContext)) {
+    const auto cookie = xcb_record_disable_context_checked(m_recordControl, m_recordContext);
+    auto *error = xcb_request_check(m_recordControl, cookie);
+    if (error || xcb_connection_has_error(m_recordControl)) {
+        free(error);
         qCWarning(logShortcut) << "ModifierMonitor: failed to disable RECORD context";
         fallbackToXInput2();
-        return;
     }
-    XFlush(m_controlDisplay);
 }
 
 void ModifierKeyMonitor::handleEvents()
@@ -591,68 +556,82 @@ void ModifierKeyMonitor::handleEvents()
         handleRawEvents();
         return;
     }
-    if (m_recordState == RecordState::Disabled || !m_dataDisplay)
+    if (!m_recordData)
         return;
 
-    // XRecordProcessReplies() calls XPending(), which does not read the
-    // socket while ordinary X events remain in Xlib's queue. Consume them
-    // so RECORD replies keep flowing and the read notifier can become idle.
-    while (XPending(m_dataDisplay) > 0) {
-        XEvent event;
-        XNextEvent(m_dataDisplay, &event);
+    while (m_recordData) {
+        void *data = nullptr;
+        if (!xcb_poll_for_reply(m_recordData, m_recordSequence, &data, nullptr)) {
+            if (!xcb_connection_has_error(m_recordData)) {
+                while (auto *event = xcb_poll_for_queued_event(m_recordData))
+                    free(event);
+                return;
+            }
+            break;
+        }
+        if (!data)
+            break;
+
+        const auto *reply = static_cast<const xcb_record_enable_context_reply_t *>(data);
+        if (reply->category == XRecordEndOfData) {
+            free(data);
+            m_running = false;
+            m_recordState = RecordState::Disabled;
+            m_state.reset();
+            const auto cookie = xcb_record_free_context_checked(m_recordControl, m_recordContext);
+            auto *error = xcb_request_check(m_recordControl, cookie);
+            if (error || xcb_connection_has_error(m_recordControl)) {
+                free(error);
+                handleRecordDisconnect();
+                return;
+            }
+            m_recordContext = 0;
+            closeDataConnection();
+            if (!createContext()) {
+                fallbackToXInput2();
+            } else if (m_startRequested) {
+                enableContext();
+            }
+            return;
+        }
+        handleRecordedData(*reply);
+        free(data);
+    }
+    if (!m_recordData)
+        return;
+    if (xcb_connection_has_error(m_recordData)) {
+        handleRecordDisconnect();
+    } else {
+        qCWarning(logShortcut) << "ModifierMonitor: RECORD reply failed";
+        fallbackToXInput2();
     }
 }
 
-void ModifierKeyMonitor::handleRecordedData(void *data)
+void ModifierKeyMonitor::handleRecordedData(const xcb_record_enable_context_reply_t &reply)
 {
-    auto *recordedData = static_cast<XRecordInterceptData *>(data);
-    if (!recordedData)
-        return;
-
-    if (recordedData->category == XRecordStartOfData) {
-        if (m_recordState == RecordState::Enabling)
-            m_recordState = RecordState::Enabled;
-        if (m_startRequested) {
+    if (reply.category == XRecordStartOfData) {
+        m_recordState = RecordState::Enabled;
+        if (m_startRequested)
             m_running = true;
-        } else {
-            QMetaObject::invokeMethod(this, &ModifierKeyMonitor::disableContext,
-                                      Qt::QueuedConnection);
-        }
-    } else if (recordedData->category == XRecordEndOfData) {
-        m_running = false;
-        m_recordState = RecordState::Disabled;
-        m_state.reset();
-        // The data connection belongs to exactly one RECORD epoch. Recreate
-        // it before the next enable so delayed bytes from a stopped capture
-        // can never be interpreted as live input in the next epoch.
-        QMetaObject::invokeMethod(this, [this] {
-            closeDataConnection();
-            freeContext();
-            if (!createContext()) {
-                fallbackToXInput2();
-                return;
-            }
-            if (m_startRequested)
-                enableContext();
-        }, Qt::QueuedConnection);
-    } else if (m_running && m_recordState == RecordState::Enabled
-            && recordedData->category == XRecordFromServer
-            && !recordedData->client_swapped) {
-        const unsigned long byteCount = recordedData->data_len * 4;
-        for (unsigned long offset = 0; offset + 32 <= byteCount; offset += 32) {
-            const auto *event = reinterpret_cast<const xcb_generic_event_t *>(
-                    recordedData->data + offset);
-            const uint8_t type = event->response_type & 0x7f;
-            if (type == XCB_KEY_PRESS || type == XCB_KEY_RELEASE) {
-                const auto *keyEvent = reinterpret_cast<const xcb_key_press_event_t *>(event);
-                handleKey(type == XCB_KEY_PRESS, keyEvent->detail,
-                          keyEvent->state, keyEvent->time);
-            } else if (type == XCB_BUTTON_PRESS) {
-                m_state.notifyNonModifierActivity();
-            }
-        }
+        else
+            disableContext();
+        return;
     }
-    XRecordFreeData(recordedData);
+    if (!m_running || m_recordState != RecordState::Enabled
+            || reply.category != XRecordFromServer || reply.client_swapped) {
+        return;
+    }
+
+    const auto *bytes = xcb_record_enable_context_data(&reply);
+    const int byteCount = xcb_record_enable_context_data_length(&reply);
+    for (int offset = 0; m_running && offset <= byteCount - 32; offset += 32) {
+        const auto *event = reinterpret_cast<const xcb_key_press_event_t *>(bytes + offset);
+        const uint8_t type = event->response_type & 0x7f;
+        if (type == XCB_KEY_PRESS || type == XCB_KEY_RELEASE)
+            handleKey(type == XCB_KEY_PRESS, event->detail, event->state, event->time);
+        else if (type == XCB_BUTTON_PRESS)
+            m_state.notifyNonModifierActivity();
+    }
 }
 
 void ModifierKeyMonitor::handleKey(bool pressed, xcb_keycode_t keycode,
