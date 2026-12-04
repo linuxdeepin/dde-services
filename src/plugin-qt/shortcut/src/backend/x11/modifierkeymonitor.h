@@ -15,7 +15,7 @@
 #include <xcb/xcb.h>
 #include <xcb/xcb_keysyms.h>
 
-typedef struct _XDisplay Display;
+struct xcb_record_enable_context_reply_t;
 
 class ModifierKeyMonitor : public QObject
 {
@@ -59,12 +59,11 @@ private:
     void cleanupRecordResources();
     void discardPendingInputEvents();
     bool createContext();
-    void freeContext();
     bool openDataConnection();
     void closeDataConnection();
     void enableContext();
     void disableContext();
-    void handleRecordedData(void *recordedData);
+    void handleRecordedData(const xcb_record_enable_context_reply_t &reply);
     void handleRawEvents();
     void handleRawEvent(xcb_generic_event_t *event);
     bool parseModifierKeyEvent(const xcb_generic_event_t *event,
@@ -73,13 +72,15 @@ private:
     void handleRawKey(bool pressed, xcb_keycode_t keycode);
     bool isModifierKey(xcb_keysym_t keysym) const;
     void handleKey(bool pressed, xcb_keycode_t keycode, uint16_t state, uint32_t time);
+    void handleRecordDisconnect();
 
-    Display *m_controlDisplay = nullptr;
-    Display *m_dataDisplay = nullptr;
+    xcb_connection_t *m_recordControl = nullptr;
+    xcb_connection_t *m_recordData = nullptr;
     xcb_connection_t *m_keyConnection = nullptr;
     xcb_key_symbols_t *m_keySymbols = nullptr;
     QSocketNotifier *m_notifier = nullptr;
-    unsigned long m_recordContext = 0;
+    uint32_t m_recordContext = 0;
+    unsigned int m_recordSequence = 0;
     xcb_connection_t *m_eventConnection = nullptr;
     QList<xcb_window_t> m_rootWindows;
     uint8_t m_inputOpcode = 0;

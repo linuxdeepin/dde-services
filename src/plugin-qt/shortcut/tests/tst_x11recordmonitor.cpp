@@ -6,6 +6,8 @@
 
 #include <QSignalSpy>
 #include <QElapsedTimer>
+#include <QProcess>
+#include <QScopeGuard>
 #include <QTest>
 
 #include <X11/Xlib.h>
@@ -22,6 +24,7 @@ private slots:
     void keymapRefreshDoesNotUseRecordDataConnection();
     void captureBoundaryDiscardsStoppedEvents();
     void xi2FallbackHandlesStandaloneModifier();
+    void recordDisplayDisconnectStopsMonitor();
 };
 
 namespace {
@@ -193,6 +196,38 @@ void TestX11RecordMonitor::captureBoundaryDiscardsStoppedEvents()
     QTRY_COMPARE_WITH_TIMEOUT(recordedSpy.size(), 2, 2000);
 
     XCloseDisplay(display);
+}
+
+void TestX11RecordMonitor::recordDisplayDisconnectStopsMonitor()
+{
+    QProcess server;
+    server.start(QStringLiteral("Xvfb"), {QStringLiteral("-displayfd"), QStringLiteral("1"),
+                                           QStringLiteral("-nolisten"), QStringLiteral("tcp"),
+                                           QStringLiteral("+extension"), QStringLiteral("RECORD")});
+    const auto stopServer = qScopeGuard([&] {
+        if (server.state() != QProcess::NotRunning) {
+            server.kill();
+            server.waitForFinished();
+        }
+    });
+    QVERIFY(server.waitForReadyRead());
+    bool validDisplay = false;
+    const int display = server.readLine().trimmed().toInt(&validDisplay);
+    QVERIFY(validDisplay);
+    const QByteArray previousDisplay = qgetenv("DISPLAY");
+    const auto restoreDisplay = qScopeGuard([&] { qputenv("DISPLAY", previousDisplay); });
+    qputenv("DISPLAY", ':' + QByteArray::number(display));
+
+    ModifierKeyMonitor monitor;
+    QVERIFY(monitor.supportsGrabResilientEvents());
+    monitor.start();
+    QTRY_VERIFY_WITH_TIMEOUT(monitor.isRunning(), 2000);
+
+    server.terminate();
+    QVERIFY(server.waitForFinished());
+    QTRY_VERIFY_WITH_TIMEOUT(!monitor.isAvailable(), 2000);
+    QVERIFY(!monitor.isRunning());
+    QVERIFY(!monitor.supportsGrabResilientEvents());
 }
 
 QTEST_MAIN(TestX11RecordMonitor)
