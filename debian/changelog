@@ -1,3 +1,10 @@
+dde-services (6.2.3) unstable; urgency=medium
+
+  * fix(power): dbus activation via systemd group
+  * fix(shortcut): handle X11 RECORD disconnect
+
+ -- Zhao Fangxun <zhaofangxun@uniontech.com>  Fri, 04 Dec 2026 16:44:24 +0800
+
 dde-services (6.2.2) unstable; urgency=medium
 
   * chore: Sync release-line guard template
