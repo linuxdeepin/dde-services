@@ -6,6 +6,7 @@
 
 #include <QSignalSpy>
 #include <QElapsedTimer>
+#include <QProcess>
 #include <QScopeGuard>
 #include <QTest>
 
@@ -28,6 +29,7 @@ private slots:
     void captureBoundaryDiscardsStoppedEvents();
     void xi2FallbackHandlesStandaloneModifier();
     void pointerMappingChangesDoNotStallRecord();
+    void recordDisplayDisconnectStopsMonitor();
 
 private:
     Display *m_display = nullptr;
@@ -258,8 +260,7 @@ void TestX11RecordMonitor::pointerMappingChangesDoNotStallRecord()
     std::swap(changedMapping[0], changedMapping[2]);
     QCOMPARE(XSetPointerMapping(display, changedMapping.data(), changedMapping.size()), MappingSuccess);
     XSync(display, False);
-    // Deliver MappingNotify before new RECORD replies arrive. Leaving this
-    // ordinary event queued makes XPending() stop reading the data socket.
+    // An ordinary X event must not stall subsequent RECORD replies.
     QTest::qWait(50);
 
     sendKey(display, super, true);
@@ -277,6 +278,38 @@ void TestX11RecordMonitor::pointerMappingChangesDoNotStallRecord()
     XSync(display, False);
     QTRY_COMPARE_WITH_TIMEOUT(recordedSpy.size(), 6, 2000);
     QTRY_COMPARE_WITH_TIMEOUT(modifierSpy.size(), 3, 2000);
+}
+
+void TestX11RecordMonitor::recordDisplayDisconnectStopsMonitor()
+{
+    QProcess server;
+    server.start(QStringLiteral("Xvfb"), {QStringLiteral("-displayfd"), QStringLiteral("1"),
+                                           QStringLiteral("-nolisten"), QStringLiteral("tcp"),
+                                           QStringLiteral("+extension"), QStringLiteral("RECORD")});
+    const auto stopServer = qScopeGuard([&] {
+        if (server.state() != QProcess::NotRunning) {
+            server.kill();
+            server.waitForFinished();
+        }
+    });
+    QVERIFY(server.waitForReadyRead());
+    bool validDisplay = false;
+    const int display = server.readLine().trimmed().toInt(&validDisplay);
+    QVERIFY(validDisplay);
+    const QByteArray previousDisplay = qgetenv("DISPLAY");
+    const auto restoreDisplay = qScopeGuard([&] { qputenv("DISPLAY", previousDisplay); });
+    qputenv("DISPLAY", ':' + QByteArray::number(display));
+
+    ModifierKeyMonitor monitor;
+    QVERIFY(monitor.supportsGrabResilientEvents());
+    monitor.start();
+    QTRY_VERIFY_WITH_TIMEOUT(monitor.isRunning(), 2000);
+
+    server.terminate();
+    QVERIFY(server.waitForFinished());
+    QTRY_VERIFY_WITH_TIMEOUT(!monitor.isAvailable(), 2000);
+    QVERIFY(!monitor.isRunning());
+    QVERIFY(!monitor.supportsGrabResilientEvents());
 }
 
 QTEST_MAIN(TestX11RecordMonitor)
