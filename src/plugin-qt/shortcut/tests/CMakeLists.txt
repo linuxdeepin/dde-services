@@ -232,6 +232,8 @@ target_link_libraries(tst-x11wmaccelconverter PRIVATE
 
 add_test(NAME shortcut-x11wmaccelconverter COMMAND tst-x11wmaccelconverter)
 
+pkg_check_modules(XTST REQUIRED xtst)
+
 add_executable(tst-x11recordmonitor
     tst_x11recordmonitor.cpp
     ../shortcutlogging.cpp
@@ -245,7 +247,7 @@ target_include_directories(tst-x11recordmonitor PRIVATE
     ${XCB_INCLUDE_DIRS}
     ${XCB_XINPUT_INCLUDE_DIRS}
     ${X11_INCLUDE_DIRS}
-    ${X11_XCB_INCLUDE_DIRS}
+    ${XCB_RECORD_INCLUDE_DIRS}
     ${XTST_INCLUDE_DIRS}
 )
 
@@ -255,7 +257,7 @@ target_link_libraries(tst-x11recordmonitor PRIVATE
     ${XCB_LIBRARIES}
     ${XCB_XINPUT_LIBRARIES}
     ${X11_LIBRARIES}
-    ${X11_XCB_LIBRARIES}
+    ${XCB_RECORD_LIBRARIES}
     ${XTST_LIBRARIES}
 )
 

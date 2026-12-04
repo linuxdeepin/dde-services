@@ -19,9 +19,9 @@ find_package(TreelandProtocols 0.6.0 REQUIRED)
 pkg_check_modules(XCB REQUIRED xcb xcb-keysyms)
 pkg_check_modules(XCB_XINPUT REQUIRED xcb-xinput)
 pkg_check_modules(XCB_XTEST REQUIRED xcb-xtest)
+pkg_check_modules(XCB_RECORD REQUIRED xcb-record)
 pkg_check_modules(X11 REQUIRED x11)
 pkg_check_modules(X11_XCB REQUIRED x11-xcb)
-pkg_check_modules(XTST REQUIRED xtst)
 pkg_check_modules(WAYLAND_CLIENT REQUIRED wayland-client)
 
 # Set source file path (using sources from plugin directory)
@@ -102,9 +102,9 @@ target_link_libraries(${PLUGIN_NAME} PRIVATE
     ${XCB_LIBRARIES}
     ${XCB_XINPUT_LIBRARIES}
     ${XCB_XTEST_LIBRARIES}
+    ${XCB_RECORD_LIBRARIES}
     ${X11_LIBRARIES}
     ${X11_XCB_LIBRARIES}
-    ${XTST_LIBRARIES}
     ${WAYLAND_CLIENT_LIBRARIES}
 )
 
@@ -114,9 +114,9 @@ target_include_directories(${PLUGIN_NAME} PRIVATE
     ${XCB_INCLUDE_DIRS}
     ${XCB_XINPUT_INCLUDE_DIRS}
     ${XCB_XTEST_INCLUDE_DIRS}
+    ${XCB_RECORD_INCLUDE_DIRS}
     ${X11_INCLUDE_DIRS}
     ${X11_XCB_INCLUDE_DIRS}
-    ${XTST_INCLUDE_DIRS}
     ${WAYLAND_CLIENT_INCLUDE_DIRS}
 )
 
@@ -244,9 +244,9 @@ if(BUILD_SHORTCUT_DEBUG_BINARY)
         ${XCB_LIBRARIES}
         ${XCB_XINPUT_LIBRARIES}
         ${XCB_XTEST_LIBRARIES}
+        ${XCB_RECORD_LIBRARIES}
         ${X11_LIBRARIES}
         ${X11_XCB_LIBRARIES}
-        ${XTST_LIBRARIES}
         ${WAYLAND_CLIENT_LIBRARIES}
     )
     
@@ -257,9 +257,9 @@ if(BUILD_SHORTCUT_DEBUG_BINARY)
         ${XCB_INCLUDE_DIRS}
         ${XCB_XINPUT_INCLUDE_DIRS}
         ${XCB_XTEST_INCLUDE_DIRS}
+        ${XCB_RECORD_INCLUDE_DIRS}
         ${X11_INCLUDE_DIRS}
         ${X11_XCB_INCLUDE_DIRS}
-        ${XTST_INCLUDE_DIRS}
         ${WAYLAND_CLIENT_INCLUDE_DIRS}
     )
 endif()
