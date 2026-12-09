@@ -147,6 +147,9 @@ private:
 
     PortalShortcutInfoList decoratedShortcuts(const QString &appId) const;
     PortalShortcutInfoList boundShortcuts(const SessionState &session) const;
+    void resolveTriggerConflicts(PortalShortcutInfoList &desiredList,
+                                 QHash<QString, PortalShortcutInfo> &desiredRecords,
+                                 const QSet<QString> &successfulHistoryIds);
     PortalShortcutConflictList conflictsForRecords(
             const QString &appId,
             const PortalShortcutInfoList &records,
