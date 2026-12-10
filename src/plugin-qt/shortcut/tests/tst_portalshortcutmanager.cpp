@@ -195,7 +195,10 @@ private Q_SLOTS:
     void existingBindingWinsOverNewSuggestion();
     void restoreReactivatesOnlyPreviouslyBoundSubset();
     void bindOmitsOrdinaryConflicts();
-    void requestInternalConflictRejectsBatch();
+    void requestInternalConflictBindsFirstDeclared();
+    void staleHistoryAndNewTriggerBindsNew();
+    void staleHistoryMigrationSurvivesNextBind();
+    void liveHistoryIsNotReplacedByNewTrigger();
     void backendFailureDoesNotPersist();
     void persistenceFailureRestoresRuntime();
     void persistenceCompensationFailureReconcilesNewKeys();
@@ -471,7 +474,7 @@ void TestPortalShortcutManager::bindOmitsOrdinaryConflicts()
              QStringList({QStringLiteral("Ctrl+Alt+N")}));
 }
 
-void TestPortalShortcutManager::requestInternalConflictRejectsBatch()
+void TestPortalShortcutManager::requestInternalConflictBindsFirstDeclared()
 {
     FakeRuntime runtime;
     auto *storage = new FakeStorage;
@@ -488,10 +491,160 @@ void TestPortalShortcutManager::requestInternalConflictRejectsBatch()
                         QStringLiteral("Ctrl+Alt+O"))},
             &error);
 
-    QVERIFY(!bound.has_value());
-    QCOMPARE(error.name, QStringLiteral("org.deepin.dde.Keybinding1.Error.Conflict"));
-    QCOMPARE(storage->applyCount, 0);
-    QCOMPARE(runtime.registerCount, 0);
+    QVERIFY2(bound.has_value(), qPrintable(error.message));
+    QCOMPARE(bound->size(), 1);
+    QCOMPARE(bound->constFirst().shortcutId, QStringLiteral("first"));
+    QVERIFY(bound->constFirst().enabled);
+    QCOMPARE(storage->applyCount, 1);
+    QCOMPARE(runtime.registerCount, 1);
+
+    const auto listed = manager.listShortcuts(QStringLiteral("org.example.App"));
+    QCOMPARE(listed.size(), 2);
+    for (const PortalShortcutInfo &record : listed) {
+        if (record.shortcutId == QLatin1String("first")) {
+            QVERIFY(record.enabled);
+        } else {
+            QCOMPARE(record.shortcutId, QStringLiteral("second"));
+            QVERIFY(!record.enabled);
+        }
+    }
+}
+
+void TestPortalShortcutManager::staleHistoryAndNewTriggerBindsNew()
+{
+    FakeRuntime runtime;
+    auto *storage = new FakeStorage;
+    const QString appId = QStringLiteral("org.example.Stale");
+    const QString oldId = QStringLiteral(
+            "04C5EDB1079CE338129DAF7F50F783D7-Ctrl+Shift+C");
+    const QString newId = QStringLiteral(
+            "A18790C1F8E2D8491C4F5393D612DA7A-Ctrl+Shift+C");
+    const QString hotkey = QStringLiteral("Ctrl+Shift+C");
+    const PortalShortcutInfo history = makeInfo(appId,
+                                                oldId,
+                                                QStringLiteral("Bilibili shortcut"),
+                                                hotkey);
+    storage->records.insert(history.id, history);
+    PortalShortcutManager manager(&runtime, storage);
+
+    PortalOperationError error;
+    // This is the request shape produced by xdg-desktop-portal-dde when the
+    // application's profile UUID changed: the historical ID is still listed
+    // and therefore sent with an empty update, while the current ID carries
+    // the user-selected trigger.
+    const auto bound = manager.commitSessionBindings(
+            appId,
+            QStringLiteral("session-new-profile"),
+            {makeUpdate(oldId, history.description, {}, false),
+             makeUpdate(newId, history.description, hotkey)},
+            &error);
+
+    QVERIFY2(bound.has_value(), qPrintable(error.message));
+    QCOMPARE(bound->size(), 1);
+    QCOMPARE(bound->constFirst().shortcutId, newId);
+    QVERIFY(bound->constFirst().enabled);
+
+    QVERIFY(!storage->records.value(history.id).enabled);
+    const QString currentInternalId = PortalShortcutStore::internalId(appId, newId);
+    QVERIFY(storage->records.value(currentInternalId).enabled);
+    QCOMPARE(runtime.active.size(), 1);
+    QVERIFY(runtime.active.contains(currentInternalId));
+    QVERIFY(!runtime.active.contains(history.id));
+
+    const auto listed = manager.listShortcuts(appId);
+    QCOMPARE(listed.size(), 2);
+    for (const PortalShortcutInfo &record : listed) {
+        if (record.shortcutId == oldId) {
+            QVERIFY(!record.enabled);
+        } else {
+            QCOMPARE(record.shortcutId, newId);
+            QVERIFY(record.enabled);
+        }
+    }
+}
+
+void TestPortalShortcutManager::staleHistoryMigrationSurvivesNextBind()
+{
+    FakeRuntime runtime;
+    auto *storage = new FakeStorage;
+    const QString appId = QStringLiteral("org.example.Migration");
+    const QString oldId = QStringLiteral("old-profile-Ctrl+Shift+C");
+    const QString newId = QStringLiteral("new-profile-Ctrl+Shift+C");
+    const QString hotkey = QStringLiteral("Ctrl+Shift+C");
+    const PortalShortcutInfo history = makeInfo(appId,
+                                                oldId,
+                                                QStringLiteral("Migrated action"),
+                                                hotkey);
+    storage->records.insert(history.id, history);
+    PortalShortcutManager manager(&runtime, storage);
+
+    PortalOperationError error;
+    const auto first = manager.commitSessionBindings(
+            appId,
+            QStringLiteral("session-first"),
+            {makeUpdate(oldId, history.description, {}, false),
+             makeUpdate(newId, history.description, hotkey)},
+            &error);
+    QVERIFY2(first.has_value(), qPrintable(error.message));
+    QCOMPARE(first->size(), 1);
+    QCOMPARE(first->constFirst().shortcutId, newId);
+    manager.deactivateSession(appId, QStringLiteral("session-first"));
+
+    const QString currentInternalId = PortalShortcutStore::internalId(appId, newId);
+    const auto second = manager.commitSessionBindings(
+            appId,
+            QStringLiteral("session-next-launch"),
+            {makeUpdate(newId, history.description, hotkey)},
+            &error);
+    QVERIFY2(second.has_value(), qPrintable(error.message));
+    QCOMPARE(second->size(), 1);
+    QCOMPARE(second->constFirst().shortcutId, newId);
+    QVERIFY(second->constFirst().enabled);
+    QVERIFY(!storage->records.value(history.id).enabled);
+    QVERIFY(storage->records.value(currentInternalId).enabled);
+
+    QSignalSpy pressed(&manager, &PortalShortcutManager::shortcutPressed);
+    QVERIFY(manager.handleKeyEvent(currentInternalId, KeyEventFlag::Press));
+    QCOMPARE(pressed.size(), 1);
+    QCOMPARE(pressed.constFirst().at(0).toString(), appId);
+    QCOMPARE(pressed.constFirst().at(1).toString(), newId);
+}
+
+void TestPortalShortcutManager::liveHistoryIsNotReplacedByNewTrigger()
+{
+    FakeRuntime runtime;
+    auto *storage = new FakeStorage;
+    const QString appId = QStringLiteral("org.example.Live");
+    const QString oldId = QStringLiteral("old-profile-Ctrl+Alt+O");
+    const QString newId = QStringLiteral("new-profile-Ctrl+Alt+O");
+    const QString hotkey = QStringLiteral("Ctrl+Alt+O");
+    const PortalShortcutInfo history = makeInfo(appId,
+                                                oldId,
+                                                QStringLiteral("Live action"),
+                                                hotkey);
+    storage->records.insert(history.id, history);
+    PortalShortcutManager manager(&runtime, storage);
+
+    PortalOperationError error;
+    QVERIFY(manager.commitSessionBindings(
+            appId,
+            QStringLiteral("session-live"),
+            {makeUpdate(oldId, history.description, hotkey)},
+            &error));
+
+    const auto bound = manager.commitSessionBindings(
+            appId,
+            QStringLiteral("session-new-profile"),
+            {makeUpdate(oldId, history.description, {}, false),
+             makeUpdate(newId, history.description, hotkey)},
+            &error);
+
+    QVERIFY2(bound.has_value(), qPrintable(error.message));
+    QCOMPARE(bound->size(), 1);
+    QCOMPARE(bound->constFirst().shortcutId, oldId);
+    QVERIFY(!storage->records.value(PortalShortcutStore::internalId(appId, newId)).enabled);
+    QVERIFY(runtime.active.contains(history.id));
+    QVERIFY(!runtime.active.contains(PortalShortcutStore::internalId(appId, newId)));
 }
 
 void TestPortalShortcutManager::backendFailureDoesNotPersist()
