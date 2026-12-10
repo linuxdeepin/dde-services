@@ -7,14 +7,62 @@
 #include "powermanager.h"
 #include "../powerconstants.h"
 
+#include <QDBusArgument>
 #include <QDBusConnection>
+#include <QDBusInterface>
+#include <QDBusReply>
 #include <QDebug>
 #include <QLoggingCategory>
 #include <QTimer>
 
+#include <unistd.h>
+
 Q_DECLARE_LOGGING_CATEGORY(logPowerSession)
 
 using namespace PowerDBus;
+
+namespace {
+
+bool hasRemoteDesktopSleepBlock()
+{
+    const QString sessionId = qEnvironmentVariable("XDG_SESSION_ID");
+    if (sessionId.isEmpty())
+        return false;
+
+    const auto bus = QDBusConnection::systemBus();
+    QDBusInterface login(kLogin1Service, kLogin1Path, kLogin1Manager, bus);
+    const QDBusReply<QDBusObjectPath> sessionPath = login.call(QStringLiteral("GetSession"), sessionId);
+    if (!sessionPath.isValid())
+        return false;
+
+    QDBusInterface session(kLogin1Service, sessionPath.value().path(), kLogin1Session, bus);
+    if (!session.property("Remote").toBool()
+        || session.property("Type").toString() != QLatin1String("x11"))
+        return false;
+
+    const QDBusMessage reply = login.call(QStringLiteral("ListInhibitors"));
+    if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty())
+        return false;
+
+    const QDBusArgument inhibitors = reply.arguments().constFirst().value<QDBusArgument>();
+    bool blocked = false;
+    inhibitors.beginArray();
+    while (!blocked && !inhibitors.atEnd()) {
+        QString what, who, why, mode;
+        uint uid = 0, pid = 0;
+        inhibitors.beginStructure();
+        inhibitors >> what >> who >> why >> mode >> uid >> pid;
+        inhibitors.endStructure();
+        blocked = uid == getuid()
+                  && who == QLatin1String("deepin-remote-desktop")
+                  && mode == QLatin1String("block")
+                  && what.split(QLatin1Char(':')).contains(QStringLiteral("sleep"));
+    }
+    inhibitors.endArray();
+    return blocked;
+}
+
+} // namespace
 
 LidSwitchHandler::LidSwitchHandler(PowerManager *manager, QObject *parent)
     : QObject(parent), m_manager(manager)
@@ -87,8 +135,13 @@ void LidSwitchHandler::doLidStateChanged(bool opened)
             break;
         }
 
-        if (action != PA_TurnOffScreen)
-            m_manager->setBlackScreenActive(true);
+        if (action != PA_TurnOffScreen) {
+            // Keep ShutdownFront's inhibitor warning visible in the remote desktop.
+            const bool skipBlackScreen = action == PA_Suspend && !m_manager->useWayland()
+                                         && hasRemoteDesktopSleepBlock();
+            if (!skipBlackScreen)
+                m_manager->setBlackScreenActive(true);
+        }
     } else {
         if (m_manager->useWayland())
             m_manager->SetPrepareSuspend(PS_Finish);
