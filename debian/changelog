@@ -1,3 +1,25 @@
+dde-services (6.3.0) unstable; urgency=medium
+
+  * fix(power): play low battery sound via SoundEffect1 DBus service
+  * fix: activate Power1 via dsm template and fix deadlock
+  * fix: adapt shortcuts to the Treeland v3 protocol
+  * feat(power): enable Wayland screensaver
+  * chore: Sync by
+    https://github.com/linuxdeepin/.github/commit/88d36aea6c90c8d1de4d42
+    c68aebbf72bcb80b1c
+  * feat: implement GlobalShortcuts portal service and provider
+  * fix(power): avoid 25s stall when blanking the screen
+  * fix: make power and ambient DConfig internals private
+  * fix: find Qt6 private packages explicitly on Qt >= 6.10
+  * fix: prevent X11 RECORD notifier busy loops
+  * feat: support device idle power saving flag
+  * chore: Sync release-line guard template
+  * refactor: migrate shortcut session actions to compositor-action v1
+  * fix(power): dbus activation via systemd group
+  * fix(shortcut): handle X11 RECORD disconnect
+
+ -- Fangxun Zhao <zhaofangxun@uniontech.com>  Thu, 10 Dec 2026 17:30:30 +0800
+
 dde-services (1.0.50) unstable; urgency=medium
 
   * test(shortcut): isolate capture result cases
