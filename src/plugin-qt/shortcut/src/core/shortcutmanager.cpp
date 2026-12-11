@@ -20,12 +20,26 @@
 #include "backend/wayland/treelandshortcutwrapper.h"
 
 #include <DGuiApplicationHelper>
+#include <DStandardPaths>
 
 #include <QDBusConnection>
 #include <QDebug>
+#include <QDir>
 #include <qobjectdefs.h>
 
+DCORE_USE_NAMESPACE
 DGUI_USE_NAMESPACE
+
+QStringList shortcutDataDirectories()
+{
+    QStringList directories = DStandardPaths::standardLocations(QStandardPaths::GenericDataLocation);
+    // Shortcut registration can supply commands. Discover it from system data directories.
+    directories.removeAll(DStandardPaths::writableLocation(QStandardPaths::GenericDataLocation));
+
+    for (QString &directory : directories)
+        directory = QDir(directory).filePath(QStringLiteral("deepin/org.deepin.dde.keybinding"));
+    return directories;
+}
 
 ShortcutManager::ShortcutManager(QObject *parent)
     : QObject(parent)

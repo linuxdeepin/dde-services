@@ -55,7 +55,7 @@ signals:
 
 private:
     QSet<QString> discoverSubPaths();
-    QSet<QString> scanIniSubPaths(const QString &dirPath);
+    QSet<QString> scanIniSubPaths(const QString &dirPath, QSet<QString> &seenIniFiles);
     void loadConfig(const QString &subPath, bool newOne = false);
     KeyConfig parseKeyConfig(DConfig *config);
     GestureConfig parseGestureConfig(DConfig *config);

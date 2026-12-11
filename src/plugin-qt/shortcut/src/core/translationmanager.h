@@ -6,6 +6,7 @@
 
 #include <QObject>
 #include <QMap>
+#include <QStringList>
 
 class QTranslator;
 
@@ -26,7 +27,7 @@ private slots:
 
 private:
     void loadAppTranslations(const QString &appId);
-    QString getTranslationPath() const;
+    QStringList translationDirectories() const;
 
     QMap<QString, QTranslator*> m_translators;
 };

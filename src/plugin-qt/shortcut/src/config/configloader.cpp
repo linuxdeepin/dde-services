@@ -6,6 +6,7 @@
 
 #include "configloader.h"
 #include "core/commandlineparser.h"
+#include "core/shortcutmanager.h"
 
 #include <algorithm>
 
@@ -24,7 +25,6 @@
 const QString APP_ID = "org.deepin.dde.keybinding";
 const QString CONFIG_NAME_SHORTCUT = "org.deepin.shortcut";
 const QString CONFIG_NAME_GESTURE = "org.deepin.gesture";
-const QString CONFIG_SUBPATH_DIR = "/usr/share/deepin/org.deepin.dde.keybinding/";
 
 DCORE_USE_NAMESPACE
 
@@ -212,7 +212,9 @@ bool ConfigLoader::canUpdateValue(const QString &id) const
 QSet<QString> ConfigLoader::discoverSubPaths()
 {
     QSet<QString> foundSubPaths;
-    foundSubPaths.unite(scanIniSubPaths(CONFIG_SUBPATH_DIR));
+    QSet<QString> seenIniFiles;
+    for (const QString &directory : shortcutDataDirectories())
+        foundSubPaths.unite(scanIniSubPaths(directory, seenIniFiles));
     m_customShortcutSubPaths = m_customStore.orderedSubPaths();
     for (const QString &subPath : std::as_const(m_customShortcutSubPaths))
         foundSubPaths.insert(subPath);
@@ -220,7 +222,7 @@ QSet<QString> ConfigLoader::discoverSubPaths()
     return foundSubPaths;
 }
 
-QSet<QString> ConfigLoader::scanIniSubPaths(const QString &dirPath)
+QSet<QString> ConfigLoader::scanIniSubPaths(const QString &dirPath, QSet<QString> &seenIniFiles)
 {
     QSet<QString> foundSubPaths;
 
@@ -235,6 +237,9 @@ QSet<QString> ConfigLoader::scanIniSubPaths(const QString &dirPath)
     static const QRegularExpression reContinuation(QStringLiteral("\\\\\\s*\\n"));
     QStringList iniFiles = regDir.entryList(QStringList() << "*.ini", QDir::Files | QDir::NoDotAndDotDot);
     for (const QString &iniFile : iniFiles) {
+        if (seenIniFiles.contains(iniFile))
+            continue;
+
         QString fullPath = regDir.absoluteFilePath(iniFile);
         QFile file(fullPath);
         if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
@@ -272,6 +277,7 @@ QSet<QString> ConfigLoader::scanIniSubPaths(const QString &dirPath)
         }
 
         settings.endGroup();
+        seenIniFiles.insert(iniFile);
 
         qCDebug(logShortcut) << "ConfigLoader: File:" << fullPath << "Parsed" << subPaths.size() << "subpaths";
 
