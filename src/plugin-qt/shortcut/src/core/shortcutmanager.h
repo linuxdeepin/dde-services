@@ -5,6 +5,7 @@
 #pragma once
 
 #include <QObject>
+#include <QStringList>
 
 class ConfigLoader;
 class ActionExecutor;
@@ -17,6 +18,8 @@ class TreelandShortcutWrapper;
 class X11GestureActionExecutor;
 class ServiceActionExecutor;
 class SessionActiveMonitor;
+
+QStringList shortcutDataDirectories();
 
 /**
  * @brief ShortcutManager - Shortcut service coordinator
