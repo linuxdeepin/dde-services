@@ -5,12 +5,14 @@
 #include "shortcutlogging.h"
 
 #include "translationmanager.h"
+#include "shortcutmanager.h"
 
 #include <QCoreApplication>
 #include <QTranslator>
 #include <QDebug>
 #include <QLocale>
 #include <QDir>
+#include <QFile>
 
 TranslationManager::TranslationManager(QObject *parent)
     : QObject(parent)
@@ -34,33 +36,27 @@ void TranslationManager::reload()
     qDeleteAll(m_translators);
     m_translators.clear();
 
-    QString currentLanguage = QLocale::system().name();
-    
-    QDir dir(getTranslationPath());
-    if (!dir.exists()) {
-        qCWarning(logShortcut) << "Translation directory does not exist:" << dir.absolutePath();
-        return;
-    }
+    const QString currentLanguage = QLocale::system().name();
 
-    // Iterate over all subdirectories (each is an appId)
-    QStringList appDirs = dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
-    for (const QString &appId : appDirs) {
-        QDir appDir(dir.filePath(appId));
-        
-        // Look for {appId}_{lang}.qm
-        QString fileName = QString("%1_%2.qm").arg(appId).arg(currentLanguage);
-        if (!appDir.exists(fileName)) {
-            qCWarning(logShortcut) << "Translation file does not exist:" << fileName << "for language:" << currentLanguage;
-            continue;
-        }
-        
-        QTranslator *translator = new QTranslator(this);
-        if (translator->load(appDir.absoluteFilePath(fileName))) {
-            qCInfo(logShortcut) << "Loaded translator for appId:" << appId << "from" << appDir.absoluteFilePath(fileName);
-            m_translators.insert(appId, translator);
-        } else {
-            qCWarning(logShortcut) << "Failed to load translator for appId:" << appId << "from" << appDir.absoluteFilePath(fileName);
-            delete translator;
+    for (const QString &directory : translationDirectories()) {
+        const QDir dir(directory);
+        const QStringList appIds = dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+        for (const QString &appId : appIds) {
+            if (m_translators.contains(appId))
+                continue;
+
+            const QString filePath = dir.filePath(QStringLiteral("%1/%1_%2.qm").arg(appId, currentLanguage));
+            if (!QFile::exists(filePath))
+                continue;
+
+            auto *translator = new QTranslator(this);
+            if (translator->load(filePath)) {
+                qCInfo(logShortcut) << "Loaded translator for appId:" << appId << "from" << filePath;
+                m_translators.insert(appId, translator);
+            } else {
+                qCWarning(logShortcut) << "Failed to load translator for appId:" << appId << "from" << filePath;
+                delete translator;
+            }
         }
     }
 }
@@ -84,11 +80,14 @@ void TranslationManager::onLocaleChanged()
     reload();
 }
 
-QString TranslationManager::getTranslationPath() const
+QStringList TranslationManager::translationDirectories() const
 {
-    QString envPath = qEnvironmentVariable("DDE_SHORTCUT_I18N_PATH");
-    if (!envPath.isEmpty()) {
-        return envPath;
-    }
-    return "/usr/share/deepin/org.deepin.dde.keybinding/translations";
+    const QString envPath = qEnvironmentVariable("DDE_SHORTCUT_I18N_PATH");
+    if (!envPath.isEmpty())
+        return {envPath};
+
+    QStringList directories = shortcutDataDirectories();
+    for (QString &directory : directories)
+        directory = QDir(directory).filePath(QStringLiteral("translations"));
+    return directories;
 }
