@@ -6,6 +6,7 @@
 
 #include "configloader.h"
 #include "core/commandlineparser.h"
+#include "core/shortcutmanager.h"
 
 #include <algorithm>
 
@@ -24,7 +25,6 @@
 const QString APP_ID = "org.deepin.dde.keybinding";
 const QString CONFIG_NAME_SHORTCUT = "org.deepin.shortcut";
 const QString CONFIG_NAME_GESTURE = "org.deepin.gesture";
-const QString CONFIG_SUBPATH_DIR = "/usr/share/deepin/org.deepin.dde.keybinding/";
 
 DCORE_USE_NAMESPACE
 
@@ -212,7 +212,8 @@ bool ConfigLoader::canUpdateValue(const QString &id) const
 QSet<QString> ConfigLoader::discoverSubPaths()
 {
     QSet<QString> foundSubPaths;
-    foundSubPaths.unite(scanIniSubPaths(CONFIG_SUBPATH_DIR));
+    for (const QString &directory : shortcutDataDirectories())
+        foundSubPaths.unite(scanIniSubPaths(directory));
     m_customShortcutSubPaths = m_customStore.orderedSubPaths();
     for (const QString &subPath : std::as_const(m_customShortcutSubPaths))
         foundSubPaths.insert(subPath);
