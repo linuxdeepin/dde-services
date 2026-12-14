@@ -134,9 +134,11 @@ bool DisplayController::changeBrightness(bool raised)
 bool DisplayController::switchDisplayMode()
 {
     if (m_isWayland) {
-        // TODO: Implement Wayland display mode switching without Display1.
-        qWarning() << "DisplayController: display mode switching is not supported on Wayland";
-        return false;
+        // The OSD applet owns display switching through the compositor's
+        // Wayland protocols; it only needs the mode list opened. Always show
+        // it because connected outputs can include currently disabled heads.
+        showOSD("SwitchMonitors");
+        return true;
     }
 
     if (!m_displayInterface || !m_displayInterface->isValid()) {
