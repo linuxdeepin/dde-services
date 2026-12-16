@@ -51,6 +51,7 @@ set(_src_headers
     sleepinhibitor.h
     lowpowermanager.h
     powermanager.h
+    powerconfig.h
     sessiondbusproxy.h
     soundeffectutil.h
 )
@@ -77,6 +78,7 @@ qt_add_translations(${BIN_NAME}
 
 target_include_directories(${BIN_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/..
     ${CMAKE_CURRENT_BINARY_DIR}
     ${X11_INCLUDE_DIRS}
 )
