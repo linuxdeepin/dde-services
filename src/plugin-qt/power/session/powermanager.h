@@ -329,6 +329,7 @@ private:
     LowPowerManager *m_lowPowerMgr = nullptr;
 
     bool m_useWayland = false;
+    bool m_isDesktop = false;
     bool m_onBattery = false;
     bool m_batteryInited = false;
     bool m_lidIsPresent = false;
