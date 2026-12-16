@@ -4,6 +4,12 @@
 find_package(Qt6 REQUIRED COMPONENTS Test)
 find_program(DBUS_DAEMON dbus-daemon REQUIRED)
 
+add_executable(tst-powerconfig tst-powerconfig.cpp ../powerconfig.h)
+target_include_directories(tst-powerconfig PRIVATE .. ../..)
+target_link_libraries(tst-powerconfig PRIVATE Qt6::Test Dtk6::Core)
+add_test(NAME power-config COMMAND $<TARGET_FILE:tst-powerconfig>)
+set_tests_properties(power-config PROPERTIES TIMEOUT 20)
+
 add_executable(tst-screensaverproxy
     tst-screensaverproxy.cpp
     ../sessiondbusproxy.cpp

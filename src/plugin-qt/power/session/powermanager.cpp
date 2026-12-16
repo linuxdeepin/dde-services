@@ -12,6 +12,7 @@
 #include "lidswitchhandler.h"
 #include "sleepinhibitor.h"
 #include "sessiondbusproxy.h"
+#include "powerconfig.h"
 #include "../powerconstants.h"
 
 #include <QDBusConnection>
@@ -601,7 +602,7 @@ void PowerManager::Reset()
     for (const auto &item : items) {
         resetConfig(item.key);
         if (item.property)
-            setProperty(item.property, m_config->value(QLatin1String(item.key)));
+            setProperty(item.property, valueForHardware(m_config, QLatin1String(item.key), m_isDesktop));
     }
     m_applyingConfig = false;
     if (m_powerSavePlan)
@@ -1085,6 +1086,8 @@ void PowerManager::recalculateScheduledShutdown()
 
 void PowerManager::initDConfig()
 {
+    m_isDesktop = !m_proxy->hasBattery() && !m_proxy->hasLidSwitch();
+
     m_config = DConfig::create(PowerDConfig::kAppId, PowerDConfig::kPowerName, "", this);
     if (!m_config)
         return;
@@ -1223,7 +1226,7 @@ void PowerManager::initDConfig()
     m_loadingConfig = true;
     m_applyingConfig = true;
     for (const auto &b : bindings)
-        b.apply(m_config->value(QLatin1String(b.key)));
+        b.apply(valueForHardware(m_config, QLatin1String(b.key), m_isDesktop));
     m_applyingConfig = false;
     m_loadingConfig = false;
 

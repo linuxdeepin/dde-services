@@ -11,6 +11,7 @@ namespace PowerDConfig {
     inline constexpr auto kLinePowerScreensaverDelay       = "linePowerScreensaverDelay";
     inline constexpr auto kLinePowerScreenBlackDelay       = "linePowerScreenBlackDelay";
     inline constexpr auto kLinePowerSleepDelay             = "linePowerSleepDelay";
+    inline constexpr auto kDesktopLinePowerSleepDelay      = "desktopLinePowerSleepDelay";
     inline constexpr auto kLinePowerLockDelay              = "linePowerLockDelay";
     inline constexpr auto kLinePowerLidClosedAction        = "linePowerLidClosedAction";
     inline constexpr auto kLinePowerPressPowerButton       = "linePowerPressPowerButton";
