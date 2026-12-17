@@ -167,6 +167,14 @@ std::optional<PortalShortcutInfoList> PortalShortcutManager::commitSessionBindin
         newSession.declaredIds.insert(update.shortcutId);
     }
 
+    // A Bind request is an application-wide snapshot.  Applications which
+    // derive shortcut IDs from a profile UUID (Chrome/Electron) can leave the
+    // previous ID in the portal store after the UUID changes, and then send
+    // both IDs with the same trigger.  Only one of them can be registered
+    // (the Treeland protocol has a single Notify action per key), so resolve
+    // that migration case here instead of rejecting the complete Bind.
+    resolveTriggerConflicts(desiredList, desiredRecords, successfulHistoryIds);
+
     const QSet<QString> affectedIds(desiredRecords.keyBegin(), desiredRecords.keyEnd());
     const PortalShortcutConflictList conflicts = conflictsForRecords(appId,
                                                                      desiredList,
@@ -870,6 +878,59 @@ PortalShortcutInfoList PortalShortcutManager::boundShortcuts(const SessionState 
         }
     }
     return shortcuts;
+}
+
+void PortalShortcutManager::resolveTriggerConflicts(
+        PortalShortcutInfoList &desiredList,
+        QHash<QString, PortalShortcutInfo> &desiredRecords,
+        const QSet<QString> &successfulHistoryIds)
+{
+    QHash<QString, QList<qsizetype>> recordsByTrigger;
+    for (qsizetype index = 0; index < desiredList.size(); ++index) {
+        const PortalShortcutInfo &record = desiredList.at(index);
+        if (!record.enabled || record.hotkeys.isEmpty())
+            continue;
+        recordsByTrigger[record.hotkeys.constFirst()].append(index);
+    }
+
+    for (auto group = recordsByTrigger.cbegin(); group != recordsByTrigger.cend(); ++group) {
+        if (group->size() < 2)
+            continue;
+
+        QList<qsizetype> candidates = *group;
+        std::sort(candidates.begin(), candidates.end(), [&](qsizetype left, qsizetype right) {
+            const PortalShortcutInfo &leftRecord = desiredList.at(left);
+            const PortalShortcutInfo &rightRecord = desiredList.at(right);
+            const bool leftLive = m_activeConfigs.contains(leftRecord.id)
+                    || !m_references.value(leftRecord.id).isEmpty();
+            const bool rightLive = m_activeConfigs.contains(rightRecord.id)
+                    || !m_references.value(rightRecord.id).isEmpty();
+            if (leftLive != rightLive)
+                return leftLive;
+
+            const bool leftNew = !successfulHistoryIds.contains(leftRecord.shortcutId);
+            const bool rightNew = !successfulHistoryIds.contains(rightRecord.shortcutId);
+            if (leftNew != rightNew)
+                return leftNew;
+
+            // Preserve the application's declaration order among equal
+            // candidates so repeated requests are deterministic.
+            return left < right;
+        });
+
+        for (qsizetype index = 1; index < candidates.size(); ++index) {
+            const qsizetype loserIndex = candidates.at(index);
+            const PortalShortcutInfo &loser = desiredList.at(loserIndex);
+            // Never take a trigger away from another live session.  If such a
+            // conflict remains, the existing Conflict path below reports it.
+            if (m_activeConfigs.contains(loser.id)
+                || !m_references.value(loser.id).isEmpty()) {
+                continue;
+            }
+            desiredList[loserIndex].enabled = false;
+            desiredRecords.insert(loser.id, desiredList.at(loserIndex));
+        }
+    }
 }
 
 PortalShortcutConflictList PortalShortcutManager::conflictsForRecords(
