@@ -1,3 +1,12 @@
+dde-services (6.3.1) unstable; urgency=medium
+
+  * fix(power): keep RDP visible when lid suspend is blocked
+  * fix: discover shortcut resources via XDG data dirs
+  * fix(shortcut): open the display mode OSD on Wayland
+  * feat(power): default desktop auto-sleep to never
+
+ -- Fangxun Zhao <zhaofangxun@uniontech.com>  Thu, 17 Dec 2026 18:55:21 +0800
+
 dde-services (6.3.0) unstable; urgency=medium
 
   * fix(power): play low battery sound via SoundEffect1 DBus service
