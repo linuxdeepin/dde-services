@@ -1,183 +1,181 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!DOCTYPE TS>
-<TS version="2.1">
+<?xml version="1.0" ?><!DOCTYPE TS><TS version="2.1" language="es">
 <context>
     <name>org.deepin.dde.shortcut.dde-app</name>
     <message>
         <source>Clipboard</source>
-        <translation type="unfinished"></translation>
+        <translation>Portapapeles</translation>
     </message>
     <message>
         <source>Lock screen</source>
-        <translation type="unfinished"></translation>
+        <translation>Bloquear pantalla</translation>
     </message>
     <message>
         <source>Notification center</source>
-        <translation type="unfinished"></translation>
+        <translation>Centro de notificaciones</translation>
     </message>
     <message>
         <source>Shutdown interface</source>
-        <translation type="unfinished"></translation>
+        <translation>Interfaz de apagado</translation>
     </message>
     <message>
         <source>Terminal quake window</source>
-        <translation type="unfinished"></translation>
+        <translation>Ventana desplegable del terminal</translation>
     </message>
     <message>
         <source>Launcher</source>
-        <translation type="unfinished"></translation>
+        <translation>Lanzador</translation>
     </message>
     <message>
         <source>Close window</source>
-        <translation type="unfinished"></translation>
+        <translation>Cerrar ventana</translation>
     </message>
     <message>
         <source>Maximize window</source>
-        <translation type="unfinished"></translation>
+        <translation>Maximizar ventana</translation>
     </message>
     <message>
         <source>Show desktop</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostrar escritorio</translation>
     </message>
     <message>
         <source>Open window menu</source>
-        <translation type="unfinished"></translation>
+        <translation>Abrir el menú de la ventana</translation>
     </message>
     <message>
         <source>Show multitasking view</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostrar vista multitarea</translation>
     </message>
     <message>
         <source>Delay screenshot</source>
-        <translation type="unfinished"></translation>
+        <translation>Captura temporizada</translation>
     </message>
     <message>
         <source>File manager</source>
-        <translation type="unfinished"></translation>
+        <translation>Administrador de archivos</translation>
     </message>
     <message>
         <source>Full screenshot</source>
-        <translation type="unfinished"></translation>
+        <translation>Captura de pantalla completa</translation>
     </message>
     <message>
         <source>Grand search</source>
-        <translation type="unfinished"></translation>
+        <translation>Búsqueda global</translation>
     </message>
     <message>
         <source>Screenshot</source>
-        <translation type="unfinished"></translation>
+        <translation>Captura de pantalla</translation>
     </message>
     <message>
         <source>System monitor</source>
-        <translation type="unfinished"></translation>
+        <translation>Monitor del sistema</translation>
     </message>
     <message>
         <source>Window screenshot</source>
-        <translation type="unfinished"></translation>
+        <translation>Captura de pantalla de ventana</translation>
     </message>
     <message>
         <source>OCR (image to text)</source>
-        <translation type="unfinished"></translation>
+        <translation>OCR (imagen a texto)</translation>
     </message>
     <message>
         <source>System</source>
-        <translation type="unfinished"></translation>
+        <translation>Sistema</translation>
     </message>
     <message>
         <source>Window</source>
-        <translation type="unfinished"></translation>
+        <translation>Ventana</translation>
     </message>
     <message>
         <source>Workspace</source>
-        <translation type="unfinished"></translation>
+        <translation>Espacio de trabajo</translation>
     </message>
     <message>
         <source>Accessibility</source>
-        <translation type="unfinished"></translation>
+        <translation>Accesibilidad</translation>
     </message>
     <message>
         <source>Minimize window</source>
-        <translation type="unfinished"></translation>
+        <translation>Minimizar ventana</translation>
     </message>
     <message>
         <source>Move window</source>
-        <translation type="unfinished"></translation>
+        <translation>Mover ventana</translation>
     </message>
     <message>
         <source>Move to left workspace</source>
-        <translation type="unfinished"></translation>
+        <translation>Mover al espacio de trabajo izquierdo</translation>
     </message>
     <message>
         <source>Move to right workspace</source>
-        <translation type="unfinished"></translation>
+        <translation>Mover al espacio de trabajo derecho</translation>
     </message>
     <message>
         <source>None</source>
-        <translation type="unfinished"></translation>
+        <translation>Ninguno</translation>
     </message>
     <message>
         <source>Resize window</source>
-        <translation type="unfinished"></translation>
+        <translation>Cambiar tamaño de ventana</translation>
     </message>
     <message>
         <source>Screen recorder</source>
-        <translation type="unfinished"></translation>
+        <translation>Grabador de pantalla</translation>
     </message>
     <message>
         <source>Scrollshot</source>
-        <translation type="unfinished"></translation>
+        <translation>Captura con desplazamiento</translation>
     </message>
     <message>
         <source>Switch window effects</source>
-        <translation type="unfinished"></translation>
+        <translation>Cambiar los efectos de ventana</translation>
     </message>
     <message>
         <source>Switch windows</source>
-        <translation type="unfinished"></translation>
+        <translation>Cambiar ventanas</translation>
     </message>
     <message>
         <source>Switch windows in reverse</source>
-        <translation type="unfinished"></translation>
+        <translation>Cambiar ventanas en reversa</translation>
     </message>
     <message>
         <source>Switch similar windows</source>
-        <translation type="unfinished"></translation>
+        <translation>Cambiar ventanas similares</translation>
     </message>
     <message>
         <source>Switch similar windows in reverse</source>
-        <translation type="unfinished"></translation>
+        <translation>Cambiar ventanas similares en reversa</translation>
     </message>
     <message>
         <source>Switch to left workspace</source>
-        <translation type="unfinished"></translation>
+        <translation>Cambiar al espacio de trabajo izquierdo</translation>
     </message>
     <message>
         <source>Switch to right workspace</source>
-        <translation type="unfinished"></translation>
+        <translation>Cambiar al espacio de trabajo derecho</translation>
     </message>
     <message>
         <source>Tile window to left of screen</source>
-        <translation type="unfinished"></translation>
+        <translation>Ajustar la ventana a la izquierda de la pantalla</translation>
     </message>
     <message>
         <source>Tile window to right of screen</source>
-        <translation type="unfinished"></translation>
+        <translation>Ajustar la ventana a la derecha de la pantalla</translation>
     </message>
     <message>
         <source>Zoom in</source>
-        <translation type="unfinished"></translation>
+        <translation>Acercar</translation>
     </message>
     <message>
         <source>Zoom out</source>
-        <translation type="unfinished"></translation>
+        <translation>Alejar</translation>
     </message>
     <message>
         <source>Reset zoom</source>
-        <translation type="unfinished"></translation>
+        <translation>Restablecer el zoom</translation>
     </message>
     <message>
         <source>Unmaximize window</source>
-        <translation type="unfinished"></translation>
+        <translation>Restaurar la ventana</translation>
     </message>
 </context>
 </TS>
