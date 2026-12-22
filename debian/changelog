@@ -1,3 +1,12 @@
+dde-services (6.2.4) unstable; urgency=medium
+
+  * fix(power): keep RDP visible when lid suspend is blocked
+  * fix: discover shortcut resources via XDG data dirs [cherry-pick]
+  * fix(shortcut): open the display mode OSD on Wayland
+  * feat(power): default desktop auto-sleep to never
+
+ -- Fangxun Zhao <zhaofangxun@uniontech.com>  Tue, 22 Dec 2026 19:29:47 +0800
+
 dde-services (6.2.3) unstable; urgency=medium
 
   * fix(power): dbus activation via systemd group
