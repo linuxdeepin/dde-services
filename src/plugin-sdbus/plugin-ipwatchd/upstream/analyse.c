@@ -24,10 +24,35 @@
 #include "ipwatchd.h"
 #include "hooks/ipwatchd_hooks.h"
 
+#include <errno.h>
+#include <spawn.h>
 
 extern IPWD_S_DEVS devices;
 extern IPWD_S_CONFIG config;
 extern int testing_flag;
+extern char **environ;
+
+static void run_user_script (char *script, char *device, char *ip, char *mac)
+{
+	char *argv[] = {script, device, ip, mac, NULL};
+	pid_t pid;
+	int error = posix_spawn (&pid, script, NULL, NULL, argv, environ);
+	if (error != 0)
+	{
+		ipwd_message (IPWD_MSG_TYPE_ERROR, "Unable to execute user-defined script %s: %s", script, strerror (error));
+		return;
+	}
+
+	pid_t waited;
+	do
+	{
+		waited = waitpid (pid, NULL, 0);
+	}
+	while (waited == -1 && errno == EINTR);
+
+	if (waited == -1)
+		ipwd_message (IPWD_MSG_TYPE_ERROR, "Unable to wait for user-defined script %s: %s", script, strerror (errno));
+}
 
 
 //! Callback for "pcap_loop" with standard parameters. Called when ARP packet is received (detection of conflict is done here).
@@ -40,9 +65,6 @@ void ipwd_analyse (u_char * args, const struct pcap_pkthdr *header, const u_char
 {
 	struct timeval current_time;
 	double difference = 0.0;
-	char * command = NULL;
-	int command_len = 0;
-	int rv = 0;
 	int i = 0;
 
 	/* Get addresses from packet */
@@ -194,27 +216,7 @@ void ipwd_analyse (u_char * args, const struct pcap_pkthdr *header, const u_char
 		                      devices.dev[i].mode == IPWD_PROTECTION_MODE_ACTIVE);
 
 		if (config.script != NULL)
-		{
-			/* Run user-defined script in form: script "dev" "ip" "mac" */
-			command_len = strlen (config.script) + 2 + strlen (devices.dev[i].device) + 3 + strlen (devices.dev[i].ip) + 3 + strlen (rcv_smac) + 2;
-
-			if ((command = (char *) malloc (command_len * sizeof (char))) == NULL)
-			{
-				ipwd_message (IPWD_MSG_TYPE_ERROR, "Unable to execute user-defined script - malloc failed");
-				break;
- 			}
-
-			snprintf (command, command_len, "%s \"%s\" \"%s\" \"%s\"", config.script, devices.dev[i].device, devices.dev[i].ip, rcv_smac);
-
-			rv = system (command);
-			if (rv == -1)
-			{
-				ipwd_message (IPWD_MSG_TYPE_ERROR, "Unable to execute user-defined script: %s", command);
-			}
-
-			free (command);
-			command = NULL;
-		}
+			run_user_script (config.script, devices.dev[i].device, devices.dev[i].ip, rcv_smac);
 
 		if (testing_flag == 1)
 		{
