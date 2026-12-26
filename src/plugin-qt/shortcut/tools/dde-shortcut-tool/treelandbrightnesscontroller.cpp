@@ -24,29 +24,29 @@ constexpr int BrightnessLockTimeoutMs = 1500;
 
 namespace TreelandBrightnessPrivate {
 
-TreelandColorControl::TreelandColorControl(struct ::treeland_output_color_control_v1 *object)
-    : QtWayland::treeland_output_color_control_v1(object)
+TreelandPictureControl::TreelandPictureControl(struct ::treeland_output_picture_control_v2 *object)
+    : QtWayland::treeland_output_picture_control_v2(object)
 {
 }
 
-TreelandColorControl::~TreelandColorControl()
+TreelandPictureControl::~TreelandPictureControl()
 {
     if (isInitialized()) {
         destroy();
     }
 }
 
-bool TreelandColorControl::hasBrightness() const
+bool TreelandPictureControl::hasBrightness() const
 {
     return m_brightness >= 0.0;
 }
 
-double TreelandColorControl::brightness() const
+double TreelandPictureControl::brightness() const
 {
     return m_brightness;
 }
 
-double TreelandColorControl::changeBrightness(bool raised)
+double TreelandPictureControl::changeBrightness(bool raised)
 {
     const double target = adjustedValue(m_brightness, raised);
 
@@ -55,29 +55,72 @@ double TreelandColorControl::changeBrightness(bool raised)
     return target;
 }
 
-void TreelandColorControl::setResultHandler(std::function<void(bool)> handler)
+void TreelandPictureControl::setResultHandler(std::function<void(bool)> handler)
 {
     m_resultHandler = std::move(handler);
 }
 
-void TreelandColorControl::treeland_output_color_control_v1_result(uint32_t success)
+void TreelandPictureControl::treeland_output_picture_control_v2_result(uint32_t result)
 {
     if (m_resultHandler) {
-        m_resultHandler(success == 1);
+        m_resultHandler(result == commit_result_success);
     }
 }
 
-void TreelandColorControl::treeland_output_color_control_v1_color_temperature(uint32_t)
+void TreelandPictureControl::treeland_output_picture_control_v2_color_temperature(uint32_t)
 {
 }
 
-void TreelandColorControl::treeland_output_color_control_v1_brightness(wl_fixed_t brightness)
+void TreelandPictureControl::treeland_output_picture_control_v2_brightness(wl_fixed_t brightness)
 {
     m_brightness = wl_fixed_to_double(brightness);
 }
 
+TreelandOutputUuid::TreelandOutputUuid(struct ::treeland_output_uuid_v1 *object)
+    : QtWayland::treeland_output_uuid_v1(object)
+{
+}
+
+TreelandOutputUuid::~TreelandOutputUuid()
+{
+    if (isInitialized()) {
+        destroy();
+    }
+}
+
+void TreelandOutputUuid::treeland_output_uuid_v1_uuid(const QString &uuid)
+{
+    m_uuid = uuid;
+}
+
+TreelandOutputUuidManager::TreelandOutputUuidManager(struct wl_registry *registry, uint32_t id, int version)
+    : QtWayland::treeland_output_uuid_manager_v1(registry, id, version)
+{
+}
+
+TreelandOutputUuidManager::~TreelandOutputUuidManager()
+{
+    if (isInitialized()) {
+        destroy();
+    }
+}
+
+std::unique_ptr<TreelandOutputUuid> TreelandOutputUuidManager::createOutputUuid(struct wl_output *output)
+{
+    if (!isInitialized() || !output) {
+        return nullptr;
+    }
+
+    auto *object = get_uuid(output);
+    if (!object) {
+        return nullptr;
+    }
+
+    return std::make_unique<TreelandOutputUuid>(object);
+}
+
 TreelandOutputManager::TreelandOutputManager(struct wl_registry *registry, uint32_t id, int version)
-    : QtWayland::treeland_output_manager_v1(registry, id, version)
+    : QtWayland::treeland_output_manager_v2(registry, id, version)
 {
 }
 
@@ -88,26 +131,28 @@ TreelandOutputManager::~TreelandOutputManager()
     }
 }
 
-std::unique_ptr<TreelandColorControl> TreelandOutputManager::createColorControl(struct wl_output *output)
+std::unique_ptr<TreelandPictureControl> TreelandOutputManager::createPictureControl(const QString &uuid)
 {
-    if (!isInitialized() || !output) {
+    if (!isInitialized() || uuid.isEmpty()) {
         return nullptr;
     }
 
-    auto *control = get_color_control(output);
+    auto *control = get_picture_control(uuid);
     if (!control) {
         return nullptr;
     }
 
-    return std::make_unique<TreelandColorControl>(control);
+    return std::make_unique<TreelandPictureControl>(control);
 }
 
 WaylandBrightnessSession::~WaylandBrightnessSession()
 {
     for (auto &output : m_outputs) {
-        output.colorControl.reset();
+        output.pictureControl.reset();
+        output.outputUuid.reset();
     }
     m_manager.reset();
+    m_uuidManager.reset();
 
     for (auto &output : m_outputs) {
         if (output.wlOutput) {
@@ -153,16 +198,35 @@ bool WaylandBrightnessSession::changeBrightness(bool raised)
     }
 
     if (!m_manager) {
-        qWarning() << "TreelandBrightnessController: output manager v2 is unavailable";
+        qWarning() << "TreelandBrightnessController: treeland_output_manager_v2 is unavailable";
+        return false;
+    }
+
+    if (!m_uuidManager) {
+        qWarning() << "TreelandBrightnessController: treeland_output_uuid_manager_v1 is unavailable";
+        return false;
+    }
+
+    // treeland_output_manager_v2 addresses outputs by uuid. The compositor
+    // sends the uuid once after each uuid object is created.
+    for (auto &output : m_outputs) {
+        output.outputUuid = m_uuidManager->createOutputUuid(output.wlOutput);
+    }
+    if (wl_display_roundtrip(m_display) < 0) {
+        qWarning() << "TreelandBrightnessController: failed to query output uuids";
         return false;
     }
 
     for (auto &output : m_outputs) {
-        output.colorControl = m_manager->createColorControl(output.wlOutput);
+        if (output.outputUuid) {
+            output.pictureControl = m_manager->createPictureControl(output.outputUuid->uuid());
+        }
     }
 
-    // The protocol sends the current brightness once after each color
-    // control is created. A roundtrip makes those values available before
+    // The protocol sends the current brightness once after each picture
+    // control is created for an enabled output. For any other output it sends
+    // an invalid_output result instead, and the control stays without a
+    // brightness. A roundtrip makes those values available before
     // calculating the shortcut's relative adjustment.
     if (wl_display_roundtrip(m_display) < 0) {
         qWarning() << "TreelandBrightnessController: failed to query current brightness";
@@ -171,14 +235,14 @@ bool WaylandBrightnessSession::changeBrightness(bool raised)
 
     int requestedCount = 0;
     for (auto &output : m_outputs) {
-        if (!output.colorControl || !output.colorControl->hasBrightness()) {
+        if (!output.pictureControl || !output.pictureControl->hasBrightness()) {
             qWarning() << "TreelandBrightnessController: brightness unavailable for output"
                        << output.registryName;
             continue;
         }
 
-        const double current = output.colorControl->brightness();
-        const double target = output.colorControl->changeBrightness(raised);
+        const double current = output.pictureControl->brightness();
+        const double target = output.pictureControl->changeBrightness(raised);
         qDebug() << "TreelandBrightnessController: output" << output.registryName
                  << "brightness" << current << "->" << target;
         ++requestedCount;
@@ -196,11 +260,11 @@ bool WaylandBrightnessSession::changeBrightness(bool raised)
     int resultCount = 0;
     int successCount = 0;
     for (auto &output : m_outputs) {
-        if (!output.colorControl || !output.colorControl->hasBrightness()) {
+        if (!output.pictureControl || !output.pictureControl->hasBrightness()) {
             continue;
         }
 
-        output.colorControl->setResultHandler([&eventLoop, &resultCount, &successCount, requestedCount](bool success) {
+        output.pictureControl->setResultHandler([&eventLoop, &resultCount, &successCount, requestedCount](bool success) {
             ++resultCount;
             if (success) {
                 ++successCount;
@@ -213,8 +277,8 @@ bool WaylandBrightnessSession::changeBrightness(bool raised)
 
     const auto clearResultHandlers = [this] {
         for (auto &output : m_outputs) {
-            if (output.colorControl) {
-                output.colorControl->setResultHandler({});
+            if (output.pictureControl) {
+                output.pictureControl->setResultHandler({});
             }
         }
     };
@@ -251,7 +315,7 @@ bool WaylandBrightnessSession::changeBrightness(bool raised)
 
 void WaylandBrightnessSession::handleGlobal(void *data, struct wl_registry *registry,
                                             uint32_t name, const char *interface,
-                                            uint32_t version)
+                                            uint32_t)
 {
     auto *session = static_cast<WaylandBrightnessSession *>(data);
 
@@ -259,15 +323,20 @@ void WaylandBrightnessSession::handleGlobal(void *data, struct wl_registry *regi
         auto *output = static_cast<struct wl_output *>(
                 wl_registry_bind(registry, name, &wl_output_interface, 1));
         if (output) {
-            session->m_outputs.push_back({name, output, nullptr});
+            session->m_outputs.push_back({name, output, nullptr, nullptr});
         }
         return;
     }
 
-    if (std::strcmp(interface, treeland_output_manager_v1_interface.name) == 0
-            && version >= 2 && !session->m_manager) {
-        session->m_manager = std::make_unique<TreelandOutputManager>(
-                registry, name, static_cast<int>(std::min(version, 2U)));
+    if (std::strcmp(interface, treeland_output_manager_v2_interface.name) == 0
+            && !session->m_manager) {
+        session->m_manager = std::make_unique<TreelandOutputManager>(registry, name, 1);
+        return;
+    }
+
+    if (std::strcmp(interface, treeland_output_uuid_manager_v1_interface.name) == 0
+            && !session->m_uuidManager) {
+        session->m_uuidManager = std::make_unique<TreelandOutputUuidManager>(registry, name, 1);
     }
 }
 
@@ -282,7 +351,8 @@ void WaylandBrightnessSession::handleGlobalRemove(void *data, struct wl_registry
         return;
     }
 
-    it->colorControl.reset();
+    it->pictureControl.reset();
+    it->outputUuid.reset();
     if (it->wlOutput) {
         wl_output_destroy(it->wlOutput);
     }
