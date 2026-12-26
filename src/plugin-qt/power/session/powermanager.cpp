@@ -664,6 +664,11 @@ bool PowerManager::isSessionActive() const
     return m_proxy && m_proxy->sessionActive();
 }
 
+bool PowerManager::docked() const
+{
+    return m_proxy && m_proxy->docked();
+}
+
 bool PowerManager::shouldPreventIdle() const
 {
     // This runs only for an IdleOn event. A short-lived connection avoids retaining a

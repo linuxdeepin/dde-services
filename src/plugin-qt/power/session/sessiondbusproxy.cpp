@@ -218,6 +218,11 @@ bool SessionDBusProxy::sessionActive() const
     return m_sessionWatcherInter->property("IsActive").toBool();
 }
 
+bool SessionDBusProxy::docked() const
+{
+    return m_login1Inter->property("Docked").toBool();
+}
+
 bool SessionDBusProxy::sessionLocked() const
 {
     return m_sessionManagerInter->property("Locked").toBool();

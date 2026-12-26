@@ -83,6 +83,7 @@ public:
     void stopScreenSaver();
 
     // ── Login1 ──
+    bool docked() const;
     void lockSession(const QString &sessionId);
     QDBusUnixFileDescriptor inhibit(const QString &what, const QString &who,
                                     const QString &why, const QString &mode);

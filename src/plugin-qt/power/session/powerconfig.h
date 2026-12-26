@@ -10,6 +10,12 @@
 
 namespace PowerDConfig {
 
+inline int lidSwitchClosedAction(bool onBattery, bool docked,
+                                 int batteryAction, int linePowerAction)
+{
+    return (!onBattery || docked) ? linePowerAction : batteryAction;
+}
+
 inline QVariant valueForHardware(Dtk::Core::DConfig *config, const QString &key, bool isDesktop)
 {
     // Keep user values, including an explicitly saved old default, across upgrades.

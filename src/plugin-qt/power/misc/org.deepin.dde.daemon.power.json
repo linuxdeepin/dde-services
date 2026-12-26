@@ -520,12 +520,12 @@
             "permissions": "readwrite"
         },
         "linePowerLidClosedAction": {
-            "value": 1,
+            "value": 5,
             "serial": 0,
             "flags": [],
             "name": "linePowerLidClosedAction",
-            "name[zh_CN]": "插电状态下合盖执行的动作",
-            "description": "0:shutdown, 1:suspend, 2:hibernate, 3:turnOffScreen, 4:showSessionUI, 5:doNothing",
+            "name[zh_CN]": "接入电源或处于扩展坞状态时合盖执行的动作",
+            "description": "Action when the lid closes on AC power or while docked (for example, with an external display connected); 0:shutdown, 1:suspend, 2:hibernate, 3:turnOffScreen, 4:showSessionUI, 5:doNothing",
             "permissions": "readwrite"
         },
         "linePowerPressPowerButton": {
@@ -542,8 +542,8 @@
             "serial": 0,
             "flags": [],
             "name": "batteryLidClosedAction",
-            "name[zh_CN]": "使用电池时合盖执行的动作",
-            "description": "0:shutdown, 1:suspend, 2:hibernate, 3:turnOffScreen, 4:showSessionUI, 5:doNothing",
+            "name[zh_CN]": "使用电池且未处于扩展坞状态时合盖执行的动作",
+            "description": "Action when the lid closes on battery power while not docked; 0:shutdown, 1:suspend, 2:hibernate, 3:turnOffScreen, 4:showSessionUI, 5:doNothing",
             "permissions": "readwrite"
         },
         "batteryPressPowerButton": {
