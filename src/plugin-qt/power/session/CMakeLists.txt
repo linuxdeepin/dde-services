@@ -18,7 +18,7 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(X11 REQUIRED x11 xext xscrnsaver)
 pkg_check_modules(WAYLAND_PROTOCOLS REQUIRED wayland-protocols)
 pkg_check_modules(WLR_PROTOCOLS REQUIRED wlr-protocols)
-pkg_check_modules(TREELAND_PROTOCOLS REQUIRED treeland-protocols)
+pkg_check_modules(TREELAND_PROTOCOLS REQUIRED treeland-protocols>=0.8.0)
 pkg_get_variable(WAYLAND_PROTOCOLS_DATADIR wayland-protocols pkgdatadir)
 pkg_get_variable(WLR_PROTOCOLS_DATADIR wlr-protocols pkgdatadir)
 pkg_get_variable(TREELAND_PROTOCOLS_DATADIR treeland-protocols pkgdatadir)
@@ -66,7 +66,8 @@ qt6_generate_wayland_protocol_client_sources(${BIN_NAME}
     FILES
     ${WAYLAND_PROTOCOLS_DATADIR}/staging/ext-idle-notify/ext-idle-notify-v1.xml
     ${WLR_PROTOCOLS_DATADIR}/unstable/wlr-output-power-management-unstable-v1.xml
-    ${TREELAND_PROTOCOLS_DATADIR}/treeland-output-manager-v1.xml
+    ${TREELAND_PROTOCOLS_DATADIR}/treeland-output-manager-unstable-v2.xml
+    ${TREELAND_PROTOCOLS_DATADIR}/treeland-output-uuid-unstable-v1.xml
 )
 
 qt_add_translations(${BIN_NAME}
