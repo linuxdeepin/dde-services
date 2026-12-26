@@ -8,7 +8,7 @@ include(GNUInstallDirs)
 find_package(Qt6 REQUIRED COMPONENTS Core DBus Gui WaylandClient)
 find_package(Dtk6 REQUIRED COMPONENTS Core Gui)
 find_package(PkgConfig REQUIRED)
-find_package(TreelandProtocols 0.7.0 REQUIRED)
+find_package(TreelandProtocols 0.8.0 REQUIRED)
 
 # XCB library for X11 lock key state queries
 pkg_check_modules(XCB REQUIRED xcb xcb-keysyms)
@@ -57,7 +57,8 @@ qt6_generate_wayland_protocol_client_sources(dde-shortcut-tool
     NO_INCLUDE_CORE_ONLY
     FILES
         ${TREELAND_PROTOCOLS_DATA_DIR}/treeland-compositor-action-unstable-v1.xml
-        ${TREELAND_PROTOCOLS_DATA_DIR}/treeland-output-manager-v1.xml
+        ${TREELAND_PROTOCOLS_DATA_DIR}/treeland-output-manager-unstable-v2.xml
+        ${TREELAND_PROTOCOLS_DATA_DIR}/treeland-output-uuid-unstable-v1.xml
 )
 
 target_link_libraries(dde-shortcut-tool PRIVATE
