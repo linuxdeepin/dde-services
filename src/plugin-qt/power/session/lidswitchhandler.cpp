@@ -23,21 +23,55 @@ using namespace PowerDBus;
 
 namespace {
 
-bool hasRemoteDesktopSleepBlock()
+bool isActiveRemoteX11Session(const QDBusInterface &session)
+{
+    return session.property("Remote").toBool()
+           && session.property("Type").toString() == QLatin1String("x11")
+           && session.property("State").toString() == QLatin1String("active");
+}
+
+bool hasActiveRemoteX11Session(QDBusInterface &login, const QDBusConnection &bus)
 {
     const QString sessionId = qEnvironmentVariable("XDG_SESSION_ID");
-    if (sessionId.isEmpty())
+    if (!sessionId.isEmpty()) {
+        const QDBusReply<QDBusObjectPath> sessionPath = login.call(QStringLiteral("GetSession"), sessionId);
+        if (sessionPath.isValid()) {
+            QDBusInterface session(kLogin1Service, sessionPath.value().path(), kLogin1Session, bus);
+            // If XDG_SESSION_ID points to an active session, trust it instead of scanning other sessions.
+            if (session.property("State").toString() == QLatin1String("active"))
+                return isActiveRemoteX11Session(session);
+        }
+    }
+
+    // systemd --user services may retain an empty or stale XDG_SESSION_ID across handover.
+    const QDBusMessage sessionsReply = login.call(QStringLiteral("ListSessions"));
+    if (sessionsReply.type() != QDBusMessage::ReplyMessage || sessionsReply.arguments().isEmpty())
         return false;
 
+    const QDBusArgument sessions = sessionsReply.arguments().constFirst().value<QDBusArgument>();
+    bool found = false;
+    sessions.beginArray();
+    while (!found && !sessions.atEnd()) {
+        QString id, user, seat;
+        uint uid = 0;
+        QDBusObjectPath path;
+        sessions.beginStructure();
+        sessions >> id >> uid >> user >> seat >> path;
+        sessions.endStructure();
+        if (uid == getuid()) {
+            QDBusInterface session(kLogin1Service, path.path(), kLogin1Session, bus);
+            found = isActiveRemoteX11Session(session);
+        }
+    }
+    sessions.endArray();
+    return found;
+}
+
+bool hasRemoteDesktopSleepBlock()
+{
     const auto bus = QDBusConnection::systemBus();
     QDBusInterface login(kLogin1Service, kLogin1Path, kLogin1Manager, bus);
-    const QDBusReply<QDBusObjectPath> sessionPath = login.call(QStringLiteral("GetSession"), sessionId);
-    if (!sessionPath.isValid())
-        return false;
-
-    QDBusInterface session(kLogin1Service, sessionPath.value().path(), kLogin1Session, bus);
-    if (!session.property("Remote").toBool()
-        || session.property("Type").toString() != QLatin1String("x11"))
+    if (!hasActiveRemoteX11Session(login, bus))
         return false;
 
     const QDBusMessage reply = login.call(QStringLiteral("ListInhibitors"));
@@ -137,7 +171,8 @@ void LidSwitchHandler::doLidStateChanged(bool opened)
 
         if (action != PA_TurnOffScreen) {
             // Keep ShutdownFront's inhibitor warning visible in the remote desktop.
-            const bool skipBlackScreen = action == PA_Suspend && !m_manager->useWayland()
+            const bool skipBlackScreen = (action == PA_Suspend || action == PA_Hibernate)
+                                         && !m_manager->useWayland()
                                          && hasRemoteDesktopSleepBlock();
             if (!skipBlackScreen)
                 m_manager->setBlackScreenActive(true);
