@@ -1,3 +1,12 @@
+dde-services (6.3.3) unstable; urgency=medium
+
+  * i18n: [Transifex] Updates for project Deepin Desktop Environment
+    (#254)
+  * fix(shortcut): port brightness keys to output manager v2
+  * fix(power): port brightness control to output manager v2
+
+ -- Fangxun Zhao <zhaofangxun@uniontech.com>  Wed, 30 Dec 2026 15:35:58 +0800
+
 dde-services (6.3.2) unstable; urgency=medium
 
   * i18n: [Transifex] Updates for project Deepin Desktop Environment
