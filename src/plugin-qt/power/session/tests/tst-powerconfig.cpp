@@ -83,6 +83,37 @@ private Q_SLOTS:
         QCOMPARE(valueForHardware(config.get(), key, true).toInt(), 0);
     }
 
+    void lidClosedActionDefaults()
+    {
+        std::unique_ptr<DConfig> config(DConfig::create(kAppId, kPowerName));
+        QVERIFY(config && config->isValid());
+        config->reset(kLinePowerLidClosedAction);
+        config->reset(kBatteryLidClosedAction);
+        QCOMPARE(config->value(QLatin1String(kLinePowerLidClosedAction)).toInt(), 5);
+        QCOMPARE(config->value(QLatin1String(kBatteryLidClosedAction)).toInt(), 1);
+    }
+
+    void lidSwitchClosedAction_data()
+    {
+        QTest::addColumn<bool>("onBattery");
+        QTest::addColumn<bool>("docked");
+        QTest::addColumn<int>("expected");
+
+        QTest::newRow("ac-undocked") << false << false << 5;
+        QTest::newRow("ac-docked") << false << true << 5;
+        QTest::newRow("battery-docked") << true << true << 5;
+        QTest::newRow("battery-undocked") << true << false << 1;
+    }
+
+    void lidSwitchClosedAction()
+    {
+        QFETCH(bool, onBattery);
+        QFETCH(bool, docked);
+        QFETCH(int, expected);
+
+        QCOMPARE(PowerDConfig::lidSwitchClosedAction(onBattery, docked, 1, 5), expected);
+    }
+
 private:
     QTemporaryDir m_directory;
 };

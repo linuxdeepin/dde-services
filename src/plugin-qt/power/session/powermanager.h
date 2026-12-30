@@ -124,6 +124,7 @@ public Q_SLOTS:
 
 public:
     bool onBattery() const { return m_onBattery; }
+    bool docked() const;
     bool lidIsPresent() const { return m_lidIsPresent; }
     BatteryIsPresentMap batteryIsPresent() const { return m_batteryIsPresent; }
     BatteryPercentageMap batteryPercentage() const { return m_batteryPercentage; }

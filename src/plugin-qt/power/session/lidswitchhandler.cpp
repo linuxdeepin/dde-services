@@ -4,6 +4,7 @@
 
 #include "lidswitchhandler.h"
 #include "idle/idlewatcher.h"
+#include "powerconfig.h"
 #include "powermanager.h"
 #include "../powerconstants.h"
 
@@ -108,10 +109,14 @@ void LidSwitchHandler::doLidStateChanged(bool opened)
     if (!opened) {
         // 合盖
         m_manager->SetPrepareSuspend(PS_LidClose);
-        bool onBattery = m_manager->onBattery();
-        int32_t action = onBattery ? m_manager->batteryLidClosedAction()
-                                   : m_manager->linePowerLidClosedAction();
-        qDebug(logPowerSession) << "Lid closed, onBattery=" << onBattery << " action=" << action;
+        const bool onBattery = m_manager->onBattery();
+        const bool docked = m_manager->docked();
+        const int32_t action = PowerDConfig::lidSwitchClosedAction(
+            onBattery, docked,
+            m_manager->batteryLidClosedAction(),
+            m_manager->linePowerLidClosedAction());
+        qDebug(logPowerSession) << "Lid closed, onBattery=" << onBattery
+                                << "docked=" << docked << "action=" << action;
 
         switch (action) {
         case PA_Shutdown:
