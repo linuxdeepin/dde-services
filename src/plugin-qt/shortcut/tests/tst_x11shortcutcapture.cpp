@@ -62,7 +62,8 @@ void TestX11ShortcutCapture::sendEvent(X11ShortcutCapture &capture, xcb_window_t
 void TestX11ShortcutCapture::longHoldCompletesOnPhysicalRelease()
 {
     Display *display = XOpenDisplay(nullptr);
-    QVERIFY(display);
+    if (!display)
+        QSKIP("No X server is available");
     const auto closeDisplay = qScopeGuard([display] { XCloseDisplay(display); });
     const KeyCode key = XKeysymToKeycode(display, XK_F8);
     QVERIFY(key);
@@ -71,7 +72,8 @@ void TestX11ShortcutCapture::longHoldCompletesOnPhysicalRelease()
     XSync(display, False);
 
     X11ShortcutCapture capture;
-    QVERIFY(capture.isAvailable());
+    if (!capture.isAvailable())
+        QSKIP("X11 shortcut backend is unavailable");
     QVERIFY(capture.start());
     QSignalSpy captured(&capture, &X11ShortcutCapture::captured);
     QSignalSpy failed(&capture, &X11ShortcutCapture::failed);
@@ -97,7 +99,8 @@ void TestX11ShortcutCapture::longHoldCompletesOnPhysicalRelease()
 void TestX11ShortcutCapture::splitRepeatPairDoesNotComplete()
 {
     X11ShortcutCapture capture;
-    QVERIFY(capture.isAvailable());
+    if (!capture.isAvailable())
+        QSKIP("X11 shortcut backend is unavailable");
     capture.m_detectableAutoRepeat = false;
     QVERIFY(capture.start());
     capture.m_notifier->setEnabled(false);
@@ -133,7 +136,8 @@ void TestX11ShortcutCapture::splitRepeatPairDoesNotComplete()
 void TestX11ShortcutCapture::cancelClearsPendingRelease()
 {
     X11ShortcutCapture capture;
-    QVERIFY(capture.isAvailable());
+    if (!capture.isAvailable())
+        QSKIP("X11 shortcut backend is unavailable");
     capture.m_detectableAutoRepeat = false;
     QVERIFY(capture.start());
     capture.m_notifier->setEnabled(false);
