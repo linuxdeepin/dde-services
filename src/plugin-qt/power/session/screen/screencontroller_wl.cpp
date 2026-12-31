@@ -4,12 +4,12 @@
 
 #include "screencontroller_wl.h"
 
-#include <QGuiApplication>
-#include <QTimer>
-#include <QDebug>
-#include <QLoggingCategory>
-
 #include <wayland-client.h>
+
+#include <QDebug>
+#include <QGuiApplication>
+#include <QLoggingCategory>
+#include <QTimer>
 
 #include <algorithm>
 
@@ -18,10 +18,9 @@ Q_DECLARE_LOGGING_CATEGORY(logPowerSession)
 OutputPower::OutputPower(::zwlr_output_power_v1 *obj)
     : QtWayland::zwlr_output_power_v1(obj)
 {
-
 }
 
-OutputPower::~OutputPower() 
+OutputPower::~OutputPower()
 {
     destroy();
 }
@@ -31,45 +30,39 @@ void OutputPower::zwlr_output_power_v1_mode(uint32_t mode)
     Q_EMIT modeChanged(mode);
 }
 
-void OutputPower::zwlr_output_power_v1_failed()
-{
-
-}
+void OutputPower::zwlr_output_power_v1_failed() { }
 
 OutputPowerManager::OutputPowerManager()
     : QWaylandClientExtensionTemplate<OutputPowerManager>(1)
 {
-
 }
 
 OutputPowerManager::~OutputPowerManager()
 {
-    if (isInitialized()) 
+    if (isInitialized())
         destroy();
 }
 
 void OutputPowerManager::instantiate()
 {
-    initialize(); 
+    initialize();
 }
 
 std::unique_ptr<OutputPower> OutputPowerManager::getOutputPower(wl_output *output)
 {
-    if (!isInitialized() || !output) 
+    if (!isInitialized() || !output)
         return nullptr;
 
     auto *raw = get_output_power(output);
-    if (!raw) 
+    if (!raw)
         return nullptr;
 
     return std::make_unique<OutputPower>(raw);
 }
 
-
 OutputPictureControl::OutputPictureControl(::treeland_output_picture_control_v2 *obj)
     : QtWayland::treeland_output_picture_control_v2(obj)
 {
-
 }
 
 OutputPictureControl::~OutputPictureControl()
@@ -83,10 +76,7 @@ void OutputPictureControl::treeland_output_picture_control_v2_brightness(wl_fixe
     Q_EMIT brightnessChanged(m_brightness);
 }
 
-void OutputPictureControl::treeland_output_picture_control_v2_color_temperature(uint32_t)
-{
-
-}
+void OutputPictureControl::treeland_output_picture_control_v2_color_temperature(uint32_t) { }
 
 void OutputPictureControl::treeland_output_picture_control_v2_result(uint32_t result)
 {
@@ -101,7 +91,6 @@ void OutputPictureControl::treeland_output_picture_control_v2_result(uint32_t re
 OutputUuid::OutputUuid(::treeland_output_uuid_v1 *obj)
     : QtWayland::treeland_output_uuid_v1(obj)
 {
-
 }
 
 OutputUuid::~OutputUuid()
@@ -117,7 +106,6 @@ void OutputUuid::treeland_output_uuid_v1_uuid(const QString &uuid)
 OutputUuidManager::OutputUuidManager()
     : QWaylandClientExtensionTemplate<OutputUuidManager>(1)
 {
-
 }
 
 OutputUuidManager::~OutputUuidManager()
@@ -146,7 +134,6 @@ std::unique_ptr<OutputUuid> OutputUuidManager::getOutputUuid(wl_output *output)
 TreeLandOutputMgr::TreeLandOutputMgr()
     : QWaylandClientExtensionTemplate<TreeLandOutputMgr>(1)
 {
-
 }
 
 TreeLandOutputMgr::~TreeLandOutputMgr()
@@ -172,13 +159,12 @@ std::unique_ptr<OutputPictureControl> TreeLandOutputMgr::getPictureControl(const
     return std::make_unique<OutputPictureControl>(raw);
 }
 
-
 WaylandScreenController::WaylandScreenController(QObject *parent)
     : ScreenController(parent)
 {
     auto *wlApp = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>();
     if (!wlApp) {
-        qWarning(logPowerSession) << "[Power::WL] Scrn: no QWaylandApplication"; 
+        qWarning(logPowerSession) << "[Power::WL] Scrn: no QWaylandApplication";
         return;
     }
 
@@ -190,7 +176,7 @@ WaylandScreenController::WaylandScreenController(QObject *parent)
 
     m_manager.reset(new OutputPowerManager);
     m_manager->instantiate();
-    if (!m_manager->isInitialized()) { 
+    if (!m_manager->isInitialized()) {
         qWarning(logPowerSession) << "[Power::WL] Scrn: manager init failed";
         return;
     }
@@ -229,26 +215,25 @@ WaylandScreenController::~WaylandScreenController()
         wl_registry_destroy(m_registry);
 }
 
-static void scOutputGlobal(void *data, wl_registry *r, uint32_t name,
-                           const char *iface, uint32_t)
+static void scOutputGlobal(void *data, wl_registry *r, uint32_t name, const char *iface, uint32_t)
 {
     auto *sc = static_cast<WaylandScreenController *>(data);
     if (std::strcmp(iface, wl_output_interface.name) == 0) {
-        auto *wlo = static_cast<wl_output *>(
-            wl_registry_bind(r, name, &wl_output_interface, 1));
+        auto *wlo = static_cast<wl_output *>(wl_registry_bind(r, name, &wl_output_interface, 1));
         WaylandScreenController::Output out;
         out.registryName = name;
         out.wlOutput = wlo;
         out.power = sc->m_manager->getOutputPower(wlo);
         if (out.power) {
             auto *pwr = out.power.get();
-            QObject::connect(pwr, &OutputPower::modeChanged,
-                sc, [sc, pwr](uint32_t m) {
+            QObject::connect(pwr, &OutputPower::modeChanged, sc, [sc, pwr](uint32_t m) {
                 auto &outs = sc->m_outputs;
                 for (int i = 0; i < int(outs.size()); ++i) {
                     if (outs[i].power.get() == pwr) {
                         outs[i].currentMode = m;
-                        Q_EMIT sc->modeChanged(i, m == 0 ? ScreenController::Off : ScreenController::On);
+                        Q_EMIT sc->modeChanged(i,
+                                               m == 0 ? ScreenController::Off
+                                                      : ScreenController::On);
                         return;
                     }
                 }
@@ -286,7 +271,7 @@ static void scOutputRemove(void *data, wl_registry *, uint32_t name)
     }
 }
 
-static const wl_registry_listener kOutputListener = {scOutputGlobal, scOutputRemove};
+static const wl_registry_listener kOutputListener = { scOutputGlobal, scOutputRemove };
 
 // treeland_output_manager_v2 addresses outputs by uuid, so the picture control
 // is created in two steps: ask for the uuid here, and for the control once the
@@ -300,17 +285,20 @@ void WaylandScreenController::requestPictureControl(Output &out)
     if (!out.uuid)
         return;
 
-    connect(out.uuid.get(), &OutputUuid::uuidReceived, this,
+    connect(out.uuid.get(),
+            &OutputUuid::uuidReceived,
+            this,
             [this, registryName = out.registryName](const QString &uuid) {
-        createPictureControl(registryName, uuid);
-    });
+                createPictureControl(registryName, uuid);
+            });
 }
 
 void WaylandScreenController::createPictureControl(uint32_t registryName, const QString &uuid)
 {
-    const auto it = std::find_if(m_outputs.begin(), m_outputs.end(), [registryName](const Output &out) {
-        return out.registryName == registryName;
-    });
+    const auto it =
+        std::find_if(m_outputs.begin(), m_outputs.end(), [registryName](const Output &out) {
+            return out.registryName == registryName;
+        });
     if (it == m_outputs.end())
         return;
 
@@ -319,6 +307,7 @@ void WaylandScreenController::createPictureControl(uint32_t registryName, const 
         return;
 
     auto *control = it->pictureControl.get();
+    it->uuidText = uuid;
     connect(control, &OutputPictureControl::brightnessChanged, this, [this, control](double value) {
         for (int i = 0; i < int(m_outputs.size()); ++i) {
             if (m_outputs[i].pictureControl.get() == control) {
@@ -340,6 +329,15 @@ void WaylandScreenController::createPictureControl(uint32_t registryName, const 
     wl_display_flush(m_display);
 }
 
+QString WaylandScreenController::outputIdentifier(int index) const
+{
+    if (index < 0 || size_t(index) >= m_outputs.size())
+        return QString();
+
+    const auto &out = m_outputs[size_t(index)];
+    return out.uuidText.isEmpty() ? QString::number(index) : out.uuidText;
+}
+
 void WaylandScreenController::discoverOutputs()
 {
     if (m_registry)
@@ -354,7 +352,7 @@ void WaylandScreenController::discoverOutputs()
 
 ScreenController::Mode WaylandScreenController::mode(int index) const
 {
-    if (index < 0 || size_t(index) >= m_outputs.size()) 
+    if (index < 0 || size_t(index) >= m_outputs.size())
         return On;
 
     return m_outputs[size_t(index)].currentMode == 0 ? Off : On;
@@ -362,7 +360,8 @@ ScreenController::Mode WaylandScreenController::mode(int index) const
 
 void WaylandScreenController::setMode(int index, Mode m)
 {
-    if (index < 0 || size_t(index) >= m_outputs.size()) return;
+    if (index < 0 || size_t(index) >= m_outputs.size())
+        return;
     auto &out = m_outputs[size_t(index)];
     uint32_t wm = m == Off ? 0 : 1;
     if (out.power) {
@@ -376,7 +375,8 @@ void WaylandScreenController::setMode(int index, Mode m)
 double WaylandScreenController::brightness(int index) const
 {
     if (index < 0 || size_t(index) >= m_outputs.size()) {
-        qWarning(logPowerSession) << "[Power::WL] brightness(" << index << "): out of range (total=" << int(m_outputs.size()) << ")";
+        qWarning(logPowerSession) << "[Power::WL] brightness(" << index
+                                  << "): out of range (total=" << int(m_outputs.size()) << ")";
         return -1.0;
     }
     auto &out = m_outputs[size_t(index)];
@@ -389,13 +389,15 @@ double WaylandScreenController::brightness(int index) const
 void WaylandScreenController::setBrightness(int index, double value)
 {
     if (index < 0 || size_t(index) >= m_outputs.size()) {
-        qWarning(logPowerSession) << "[Power::WL] setBrightness(" << index << ", " << value << "): out of range (total=" << int(m_outputs.size()) << ")";
+        qWarning(logPowerSession) << "[Power::WL] setBrightness(" << index << ", " << value
+                                  << "): out of range (total=" << int(m_outputs.size()) << ")";
         return;
     }
 
     auto &out = m_outputs[size_t(index)];
     if (!out.pictureControl) {
-        qWarning(logPowerSession) << "[Power::WL] setBrightness(" << index << ", " << value << "): no picture control";
+        qWarning(logPowerSession) << "[Power::WL] setBrightness(" << index << ", " << value
+                                  << "): no picture control";
         return;
     }
 
@@ -420,8 +422,7 @@ void WaylandScreenController::setBrightness(int index, double value)
     anim->setEasingCurve(QEasingCurve::InOutCubic);
 
     auto regName = out.registryName;
-    connect(anim, &QVariantAnimation::valueChanged, this,
-            [this, regName](const QVariant &v) {
+    connect(anim, &QVariantAnimation::valueChanged, this, [this, regName](const QVariant &v) {
         auto &outs = m_outputs;
         for (int i = 0; i < int(outs.size()); ++i) {
             if (outs[i].registryName == regName) {
