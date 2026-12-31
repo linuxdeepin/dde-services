@@ -47,7 +47,7 @@
     </message>
     <message>
         <source>Delay screenshot</source>
-        <translation>Opóźniony zrzutu ekranu</translation>
+        <translation>Opóźniony zrzut ekranu</translation>
     </message>
     <message>
         <source>File manager</source>
