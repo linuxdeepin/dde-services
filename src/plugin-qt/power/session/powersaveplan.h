@@ -4,20 +4,23 @@
 
 #pragma once
 
-#include <QObject>
 #include <QElapsedTimer>
-#include <QVector>
-#include <QTimer>
 #include <QMap>
+#include <QObject>
+#include <QTimer>
+#include <QVector>
+
 #include <functional>
 
 class PowerManager;
 class ScreenController;
 
-class PowerSavePlan : public QObject {
+class PowerSavePlan : public QObject
+{
     Q_OBJECT
 public:
-    struct MetaTask {
+    struct MetaTask
+    {
         int delay = 0;
         int realDelay = 0;
         QString name;
@@ -29,8 +32,11 @@ public:
     void Start();
     void Reset();
     void ResetFromNow();
-    void Update(int screenSaverStartDelay, int lockDelay,
-                int screenBlackDelay, int sleepDelay, int shortIdleDelay,
+    void Update(int screenSaverStartDelay,
+                int lockDelay,
+                int screenBlackDelay,
+                int sleepDelay,
+                int shortIdleDelay,
                 bool resetFromNow = false);
     void HandleIdleOn();
     void HandleIdleOff();
@@ -40,6 +46,7 @@ public:
     void onPowerSavingModeEnabledChanged(bool enabled);
     void onBrightnessDropPercentChanged(uint value);
     void syncPowerSavingMode(bool enabled, uint brightnessDropPercent);
+
     void setAllowScreenSaver(bool allow) { m_allowScreenSaver = allow; }
 
 private:
@@ -58,10 +65,13 @@ private:
     void scheduleTask(const MetaTask &t);
     void initializePowerSavingBrightness();
     void handleBrightnessChanged(const QMap<QString, double> &brightness);
+    QMap<QString, double> waylandBrightness() const;
+    void applyBrightnessValues(const QMap<QString, double> &brightness);
     void loadPowerSavingBrightness(const QString &data);
     void savePowerSavingBrightness();
 
-    struct BrightnessState {
+    struct BrightnessState
+    {
         double saved = 0;
         double latest = 0;
         bool manuallyModified = false;

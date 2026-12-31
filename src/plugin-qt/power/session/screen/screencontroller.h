@@ -20,7 +20,11 @@ class ScreenController : public QObject
 public:
     enum Mode { Off = 0, On = 1 };
 
-    explicit ScreenController(QObject *parent = nullptr) : QObject(parent) {}
+    explicit ScreenController(QObject *parent = nullptr)
+        : QObject(parent)
+    {
+    }
+
     ~ScreenController() override = default;
 
     /// Whether the underlying backend initialized successfully.
@@ -41,15 +45,30 @@ public:
     /// True when all outputs are Off.
     bool isAllOff() const;
 
-    // ── Brightness (Treeland protocol, 0.0–100.0) ───────────────
+    // ── Brightness (Treeland protocol, 0.0–1.0) ─────────────────
     /// Whether brightness control is supported by this backend.
     virtual bool supportsBrightness() const { return false; }
 
     /// Current brightness of output @p index (0.0–100.0), or -1.0 if unsupported.
-    virtual double brightness(int index) const { Q_UNUSED(index); return -1.0; }
+    virtual double brightness(int index) const
+    {
+        Q_UNUSED(index);
+        return -1.0;
+    }
 
     /// Set brightness for output @p index (0.0–100.0).
-    virtual void setBrightness(int index, double value) { Q_UNUSED(index); Q_UNUSED(value); }
+    virtual void setBrightness(int index, double value)
+    {
+        Q_UNUSED(index);
+        Q_UNUSED(value);
+    }
+
+    /// Stable identifier for persisting per-output brightness state.
+    virtual QString outputIdentifier(int index) const
+    {
+        Q_UNUSED(index);
+        return QString();
+    }
 
 Q_SIGNALS:
     /// Emitted when the power mode of an output changes.

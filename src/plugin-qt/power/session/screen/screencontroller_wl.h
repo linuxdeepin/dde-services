@@ -4,20 +4,19 @@
 
 #pragma once
 
-#include "screencontroller.h"
-
-#include <QObject>
-#include <QWaylandClientExtension>
-#include <QVector>
-#include <QVariantAnimation>
-#include <QHash>
-
-#include <memory>
-#include <vector>
-
 #include "qwayland-treeland-output-manager-unstable-v2.h"
 #include "qwayland-treeland-output-uuid-unstable-v1.h"
 #include "qwayland-wlr-output-power-management-unstable-v1.h"
+#include "screencontroller.h"
+
+#include <QHash>
+#include <QObject>
+#include <QVariantAnimation>
+#include <QVector>
+#include <QWaylandClientExtension>
+
+#include <memory>
+#include <vector>
 
 struct wl_display;
 struct wl_output;
@@ -30,13 +29,14 @@ public:
     ~OutputPower() override;
 Q_SIGNALS:
     void modeChanged(uint32_t mode);
+
 protected:
     void zwlr_output_power_v1_mode(uint32_t mode) override;
     void zwlr_output_power_v1_failed() override;
 };
 
-class OutputPowerManager : public QWaylandClientExtensionTemplate<OutputPowerManager>
-                         , public QtWayland::zwlr_output_power_manager_v1
+class OutputPowerManager : public QWaylandClientExtensionTemplate<OutputPowerManager>,
+                           public QtWayland::zwlr_output_power_manager_v1
 {
     Q_OBJECT
 public:
@@ -85,8 +85,8 @@ protected:
     void treeland_output_uuid_v1_uuid(const QString &uuid) override;
 };
 
-class OutputUuidManager : public QWaylandClientExtensionTemplate<OutputUuidManager>
-                        , public QtWayland::treeland_output_uuid_manager_v1
+class OutputUuidManager : public QWaylandClientExtensionTemplate<OutputUuidManager>,
+                          public QtWayland::treeland_output_uuid_manager_v1
 {
     Q_OBJECT
 public:
@@ -96,8 +96,8 @@ public:
     std::unique_ptr<OutputUuid> getOutputUuid(wl_output *output);
 };
 
-class TreeLandOutputMgr : public QWaylandClientExtensionTemplate<TreeLandOutputMgr>
-                        , public QtWayland::treeland_output_manager_v2
+class TreeLandOutputMgr : public QWaylandClientExtensionTemplate<TreeLandOutputMgr>,
+                          public QtWayland::treeland_output_manager_v2
 {
     Q_OBJECT
 public:
@@ -111,26 +111,32 @@ class WaylandScreenController : public ScreenController
 {
     Q_OBJECT
 public:
-    struct Output {
+    struct Output
+    {
         uint32_t registryName = 0;
         wl_output *wlOutput = nullptr;
         std::unique_ptr<OutputPower> power;
         std::unique_ptr<OutputUuid> uuid;
         std::unique_ptr<OutputPictureControl> pictureControl;
         uint32_t currentMode = 1;
+        QString uuidText;
     };
 
     explicit WaylandScreenController(QObject *parent = nullptr);
     ~WaylandScreenController() override;
 
     bool isValid() const override { return m_valid; }
+
     int outputCount() const override { return int(m_outputs.size()); }
+
     Mode mode(int index) const override;
     void setMode(int index, Mode m) override;
 
     bool supportsBrightness() const override { return m_brightnessAvailable; }
+
     double brightness(int index) const override;
     void setBrightness(int index, double value) override;
+    QString outputIdentifier(int index) const override;
 
     wl_display *m_display = nullptr;
     wl_registry *m_registry = nullptr;
@@ -138,7 +144,7 @@ public:
     std::unique_ptr<TreeLandOutputMgr> m_treeLandMgr;
     std::unique_ptr<OutputUuidManager> m_uuidMgr;
     std::vector<Output> m_outputs;
-    QHash<uint32_t, QVariantAnimation*> m_brightnessAnims;
+    QHash<uint32_t, QVariantAnimation *> m_brightnessAnims;
     bool m_brightnessAvailable = false;
 
     void requestPictureControl(Output &out);

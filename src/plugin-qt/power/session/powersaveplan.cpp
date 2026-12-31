@@ -3,11 +3,12 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 #include "powersaveplan.h"
-#include "powermanager.h"
+
+#include "../powerconstants.h"
 #include "idle/idlewatcher.h"
+#include "powermanager.h"
 #include "screen/screencontroller.h"
 #include "sessiondbusproxy.h"
-#include "../powerconstants.h"
 
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
@@ -18,6 +19,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLoggingCategory>
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -28,8 +30,7 @@ using namespace PowerDBus;
 using namespace PowerDConfig;
 using namespace PowerFS;
 
-static bool canAdd(const QString &type, int delay,
-                   const QVector<PowerSavePlan::MetaTask> &tasks)
+static bool canAdd(const QString &type, int delay, const QVector<PowerSavePlan::MetaTask> &tasks)
 {
     if (tasks.isEmpty())
         return true;
@@ -38,7 +39,8 @@ static bool canAdd(const QString &type, int delay,
     if (type == QLatin1String("screenSaverStart")) {
         int min = tasks.first().delay;
         for (const auto &t : tasks)
-            if (t.delay < min) min = t.delay;
+            if (t.delay < min)
+                min = t.delay;
         return delay <= min;
     }
     if (type == QLatin1String("screenBlack")) {
@@ -61,8 +63,12 @@ PowerSavePlan::PowerSavePlan(PowerManager *powerManager, QObject *parent)
 void PowerSavePlan::Start()
 {
     if (m_powerManager && m_powerManager->m_proxy) {
-        connect(m_powerManager->m_proxy, &SessionDBusProxy::isRunningChanged, this,
-                [this](bool running) { m_screensaverRunning = running; });
+        connect(m_powerManager->m_proxy,
+                &SessionDBusProxy::isRunningChanged,
+                this,
+                [this](bool running) {
+                    m_screensaverRunning = running;
+                });
     }
     Reset();
     initializePowerSavingBrightness();
@@ -84,13 +90,19 @@ void PowerSavePlan::ResetFromNow()
     if (!m_powerManager)
         return;
     if (m_powerManager->onBattery()) {
-        Update(m_powerManager->batteryScreensaverDelay(), m_powerManager->batteryLockDelay(),
-               m_powerManager->batteryScreenBlackDelay(), m_powerManager->batterySleepDelay(),
-               m_powerManager->batteryShortIdleDelay(), true);
+        Update(m_powerManager->batteryScreensaverDelay(),
+               m_powerManager->batteryLockDelay(),
+               m_powerManager->batteryScreenBlackDelay(),
+               m_powerManager->batterySleepDelay(),
+               m_powerManager->batteryShortIdleDelay(),
+               true);
     } else {
-        Update(m_powerManager->linePowerScreensaverDelay(), m_powerManager->linePowerLockDelay(),
-               m_powerManager->linePowerScreenBlackDelay(), m_powerManager->linePowerSleepDelay(),
-               m_powerManager->linePowerShortIdleDelay(), true);
+        Update(m_powerManager->linePowerScreensaverDelay(),
+               m_powerManager->linePowerLockDelay(),
+               m_powerManager->linePowerScreenBlackDelay(),
+               m_powerManager->linePowerSleepDelay(),
+               m_powerManager->linePowerShortIdleDelay(),
+               true);
     }
 }
 
@@ -99,8 +111,10 @@ void PowerSavePlan::OnBattery()
     if (!m_powerManager)
         return;
 
-    Update(m_powerManager->batteryScreensaverDelay(), m_powerManager->batteryLockDelay(),
-           m_powerManager->batteryScreenBlackDelay(), m_powerManager->batterySleepDelay(),
+    Update(m_powerManager->batteryScreensaverDelay(),
+           m_powerManager->batteryLockDelay(),
+           m_powerManager->batteryScreenBlackDelay(),
+           m_powerManager->batterySleepDelay(),
            m_powerManager->batteryShortIdleDelay());
 }
 
@@ -109,63 +123,70 @@ void PowerSavePlan::OnLinePower()
     if (!m_powerManager)
         return;
 
-    Update(m_powerManager->linePowerScreensaverDelay(), m_powerManager->linePowerLockDelay(),
-           m_powerManager->linePowerScreenBlackDelay(), m_powerManager->linePowerSleepDelay(),
+    Update(m_powerManager->linePowerScreensaverDelay(),
+           m_powerManager->linePowerLockDelay(),
+           m_powerManager->linePowerScreenBlackDelay(),
+           m_powerManager->linePowerSleepDelay(),
            m_powerManager->linePowerShortIdleDelay());
 }
 
-void PowerSavePlan::Update(int screenSaverStartDelay, int lockDelay,
-                           int screenBlackDelay, int sleepDelay, int shortIdleDelay,
+void PowerSavePlan::Update(int screenSaverStartDelay,
+                           int lockDelay,
+                           int screenBlackDelay,
+                           int sleepDelay,
+                           int shortIdleDelay,
                            bool resetFromNow)
 {
     interruptTasks();
     m_metaTasks.clear();
 
-    qInfo(logPowerSession) << "Updating PowerSavePlan: screenSaverStartDelay=" << screenSaverStartDelay
-                       << " lockDelay=" << lockDelay
-                       << " screenBlackDelay=" << screenBlackDelay
-                       << " sleepDelay=" << sleepDelay;
+    qInfo(logPowerSession) << "Updating PowerSavePlan: screenSaverStartDelay="
+                           << screenSaverStartDelay << " lockDelay=" << lockDelay
+                           << " screenBlackDelay=" << screenBlackDelay
+                           << " sleepDelay=" << sleepDelay;
 
     if (sleepDelay > 0 && canAdd("sleep", sleepDelay, m_metaTasks)) {
-        m_metaTasks.append({sleepDelay, 0, "sleep", [this]{
-            sleep();
-        }});
+        m_metaTasks.append({ sleepDelay, 0, "sleep", [this] {
+                                sleep();
+                            } });
     }
 
-    if (screenSaverStartDelay > 0 && canAdd("screenSaverStart", screenSaverStartDelay, m_metaTasks)) {
-        m_metaTasks.append({screenSaverStartDelay, 0, "screenSaverStart", [this]{
-            startScreensaver();
-        }});
+    if (screenSaverStartDelay > 0
+        && canAdd("screenSaverStart", screenSaverStartDelay, m_metaTasks)) {
+        m_metaTasks.append({ screenSaverStartDelay, 0, "screenSaverStart", [this] {
+                                startScreensaver();
+                            } });
     }
 
     if (lockDelay > 0) {
-        m_metaTasks.append({lockDelay, 0, "lock", [this]{
-            if (m_powerManager) {
-                m_powerManager->doLock();
-            }
-        }});
+        m_metaTasks.append({ lockDelay, 0, "lock", [this] {
+                                if (m_powerManager) {
+                                    m_powerManager->doLock();
+                                }
+                            } });
     }
     if (screenBlackDelay > 0) {
-        m_metaTasks.append({screenBlackDelay, 0, "screenBlack", [this] {
-            screenBlack();
-        }});
+        m_metaTasks.append({ screenBlackDelay, 0, "screenBlack", [this] {
+                                screenBlack();
+                            } });
     }
 
     if (shortIdleDelay > 0) {
-        m_metaTasks.append({shortIdleDelay, 0, "shortIdle", [this]{
-            setShortIdle(true);
-        }});
+        m_metaTasks.append({ shortIdleDelay, 0, "shortIdle", [this] {
+                                setShortIdle(true);
+                            } });
     }
 
     int min = 0;
     for (const auto &t : m_metaTasks) {
-        if (t.delay < min || min == 0)  {
+        if (t.delay < min || min == 0) {
             min = t.delay;
         }
     }
 
     const qint64 elapsed = m_isIdle && !resetFromNow && m_powerManager->idleWatcher()
-        ? m_powerManager->idleWatcher()->idleTimeMs() : 0;
+        ? m_powerManager->idleWatcher()->idleTimeMs()
+        : 0;
 
     setScreenSaverTimeout(min);
 
@@ -175,11 +196,10 @@ void PowerSavePlan::Update(int screenSaverStartDelay, int lockDelay,
     }
     if (m_isIdle) {
         for (auto task : std::as_const(m_metaTasks)) {
-            const qint64 remaining = resetFromNow
-                ? task.delay * 1000LL
-                : qMax<qint64>(1, task.delay * 1000LL - elapsed);
-            task.realDelay = static_cast<int>(qMin<qint64>(
-                remaining, std::numeric_limits<int>::max()));
+            const qint64 remaining =
+                resetFromNow ? task.delay * 1000LL : qMax<qint64>(1, task.delay * 1000LL - elapsed);
+            task.realDelay =
+                static_cast<int>(qMin<qint64>(remaining, std::numeric_limits<int>::max()));
             scheduleTask(task);
         }
     }
@@ -190,7 +210,7 @@ void PowerSavePlan::HandleIdleOn()
     qDebug(logPowerSession) << "HandleIdleOn";
 
     if (!m_powerManager) {
-        return; 
+        return;
     }
 
     if (m_powerManager->shouldIgnoreIdleOn()) {
@@ -216,8 +236,8 @@ void PowerSavePlan::HandleIdleOn()
     for (auto t : m_metaTasks) {
         if (idleWatcher) {
             const qint64 remaining = t.delay * 1000LL - elapsed;
-            t.realDelay = static_cast<int>(qMin<qint64>(
-                qMax<qint64>(1, remaining), std::numeric_limits<int>::max()));
+            t.realDelay = static_cast<int>(
+                qMin<qint64>(qMax<qint64>(1, remaining), std::numeric_limits<int>::max()));
         }
         scheduleTask(t);
     }
@@ -230,12 +250,12 @@ void PowerSavePlan::HandleIdleOff()
 {
     if (!m_powerManager)
         return;
-    const int action = m_powerManager->onBattery()
-        ? m_powerManager->batteryPressPowerBtnAction()
-        : m_powerManager->linePowerPressPowerBtnAction();
+    const int action = m_powerManager->onBattery() ? m_powerManager->batteryPressPowerBtnAction()
+                                                   : m_powerManager->linePowerPressPowerBtnAction();
     if (action == PA_TurnOffScreen) {
         QTimer::singleShot(qMin(m_powerManager->idleOffDelayWhenScreenBlack(), 2500),
-                           this, &PowerSavePlan::handleIdleOff);
+                           this,
+                           &PowerSavePlan::handleIdleOff);
         return;
     }
     handleIdleOff();
@@ -322,8 +342,7 @@ void PowerSavePlan::sleep()
     }
 
     if (!m_powerManager->m_screensaverStateCaptured) {
-        m_powerManager->m_screensaverLockAtAwake =
-            m_powerManager->m_proxy->lockScreenAtAwake();
+        m_powerManager->m_screensaverLockAtAwake = m_powerManager->m_proxy->lockScreenAtAwake();
         m_powerManager->m_screensaverStateCaptured = true;
     }
     // Cached from isRunning notifications; the local flag covers the start race.
@@ -350,8 +369,8 @@ void PowerSavePlan::screenBlack()
     if (!m_powerManager)
         return;
 
-    bool adjustBrightness = !m_powerManager->useWayland()
-        && m_powerManager->adjustBrightnessEnabled();
+    bool adjustBrightness =
+        !m_powerManager->useWayland() && m_powerManager->adjustBrightnessEnabled();
     if (adjustBrightness) {
         saveCurrentBrightness();
         adjustBrightness = !m_oldBrightness.isEmpty();
@@ -365,25 +384,29 @@ void PowerSavePlan::screenBlack()
         if (!m_powerManager)
             return;
         m_powerManager->m_screensaverWasRunning = m_screensaverRunning;
-        QDBusMessage query = QDBusMessage::createMethodCall(
-            kScreensaver, kScreensaverPath,
-            QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("Get"));
-        query.setArguments({QLatin1String(kScreensaver), QStringLiteral("isRunning")});
+        QDBusMessage query =
+            QDBusMessage::createMethodCall(kScreensaver,
+                                           kScreensaverPath,
+                                           QStringLiteral("org.freedesktop.DBus.Properties"),
+                                           QStringLiteral("Get"));
+        query.setArguments({ QLatin1String(kScreensaver), QStringLiteral("isRunning") });
         query.setAutoStartService(false);
-        auto *watcher = new QDBusPendingCallWatcher(
-            QDBusConnection::sessionBus().asyncCall(query), this);
-        connect(watcher, &QDBusPendingCallWatcher::finished, this,
+        auto *watcher =
+            new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(query), this);
+        connect(watcher,
+                &QDBusPendingCallWatcher::finished,
+                this,
                 [this](QDBusPendingCallWatcher *finishedWatcher) {
-            const QDBusPendingReply<QDBusVariant> reply = *finishedWatcher;
-            finishedWatcher->deleteLater();
-            if (!m_powerManager || reply.isError())
-                return;
-            m_powerManager->m_screensaverWasRunning = reply.value().variant().toBool();
-            if (!m_powerManager->m_screensaverWasRunning)
-                return;
-            m_powerManager->m_proxy->stopScreenSaver();
-            m_screensaverRunning = false;
-        });
+                    const QDBusPendingReply<QDBusVariant> reply = *finishedWatcher;
+                    finishedWatcher->deleteLater();
+                    if (!m_powerManager || reply.isError())
+                        return;
+                    m_powerManager->m_screensaverWasRunning = reply.value().variant().toBool();
+                    if (!m_powerManager->m_screensaverWasRunning)
+                        return;
+                    m_powerManager->m_proxy->stopScreenSaver();
+                    m_screensaverRunning = false;
+                });
         if (adjustBrightness) {
             QMap<QString, double> brightness;
             for (auto it = m_oldBrightness.cbegin(); it != m_oldBrightness.cend(); ++it)
@@ -397,11 +420,15 @@ void PowerSavePlan::screenBlack()
             m_powerManager->setDPMSModeOff();
         }
         if (m_powerManager->screenBlackLock())
-            QTimer::singleShot(200, m_powerManager, [manager = m_powerManager]() { manager->doLock(); });
+            QTimer::singleShot(200, m_powerManager, [manager = m_powerManager]() {
+                manager->doLock();
+            });
     };
     // scheduleTask tracks this timer so HandleIdleOff can cancel the staged blackout.
-    scheduleTask({0, m_powerManager->useWayland() ? 0 : 5000,
-                  QStringLiteral("screenBlackFinish"), finish});
+    scheduleTask({ 0,
+                   m_powerManager->useWayland() ? 0 : 5000,
+                   QStringLiteral("screenBlackFinish"),
+                   finish });
 }
 
 void PowerSavePlan::syncPowerSavingMode(bool enabled, uint brightnessDropPercent)
@@ -412,29 +439,49 @@ void PowerSavePlan::syncPowerSavingMode(bool enabled, uint brightnessDropPercent
 
 void PowerSavePlan::initializePowerSavingBrightness()
 {
-    if (!m_powerManager || m_powerManager->useWayland() || !m_powerManager->m_proxy)
+    if (!m_powerManager || !m_powerManager->m_proxy)
         return;
 
-    auto *proxy = m_powerManager->m_proxy;
-    connect(proxy, &SessionDBusProxy::BrightnessChanged,
-            this, &PowerSavePlan::handleBrightnessChanged);
-    connect(proxy, &SessionDBusProxy::PowerSavingModeBrightnessDataChanged,
-            this, [this](const QString &data) {
-        if (!m_powerManager->isSessionActive())
-            loadPowerSavingBrightness(data);
-    });
-    connect(proxy, &SessionDBusProxy::IsActiveChanged, this, [this](bool active) {
+    if (m_powerManager->useWayland()) {
+        auto *screen = m_powerManager->screenController();
+        if (!screen)
+            return;
+        connect(screen,
+                &ScreenController::brightnessChanged,
+                this,
+                [this](int index, double value) {
+                    auto *controller = m_powerManager->screenController();
+                    if (!controller)
+                        return;
+                    handleBrightnessChanged({ { controller->outputIdentifier(index), value } });
+                });
+    } else {
+        connect(m_powerManager->m_proxy,
+                &SessionDBusProxy::BrightnessChanged,
+                this,
+                &PowerSavePlan::handleBrightnessChanged);
+    }
+
+    connect(m_powerManager->m_proxy,
+            &SessionDBusProxy::PowerSavingModeBrightnessDataChanged,
+            this,
+            [this](const QString &data) {
+                if (!m_powerManager->isSessionActive())
+                    loadPowerSavingBrightness(data);
+            });
+    connect(m_powerManager->m_proxy, &SessionDBusProxy::IsActiveChanged, this, [this](bool active) {
         if (active)
             m_sessionActiveGrace.restart();
     });
     m_sessionActiveGrace.start();
 
-    const QString shared = proxy->powerSavingModeBrightnessData();
+    const QString shared = m_powerManager->m_proxy->powerSavingModeBrightnessData();
     const QString saved = m_powerManager->m_config
         ? m_powerManager->m_config->value(QLatin1String(kSaveBrightnessWhilePsm)).toString()
         : QString();
     loadPowerSavingBrightness(shared.isEmpty() ? saved : shared);
-    m_lastBrightness = m_powerManager->displayBrightness();
+    m_lastBrightness =
+        m_powerManager->useWayland() ? waylandBrightness() : m_powerManager->displayBrightness();
 
     if (shared.isEmpty()) {
         const double ratio = qMax(0.1, 1.0 - static_cast<double>(m_psmDrop) / 100.0);
@@ -452,8 +499,40 @@ void PowerSavePlan::initializePowerSavingBrightness()
             onPowerSavingModeEnabledChanged(m_psmEnabled);
     } else {
         m_powerManager->persist(kPowerSavingModeEnabled, m_psmEnabled);
+        if (m_psmEnabled)
+            applyBrightnessDrop();
     }
 }
+
+QMap<QString, double> PowerSavePlan::waylandBrightness() const
+{
+    QMap<QString, double> brightness;
+    auto *screen = m_powerManager ? m_powerManager->screenController() : nullptr;
+    if (!screen || !screen->supportsBrightness())
+        return brightness;
+
+    for (int index = 0; index < screen->outputCount(); ++index) {
+        const double value = screen->brightness(index);
+        const QString identifier = screen->outputIdentifier(index);
+        if (value >= 0.0 && !identifier.isEmpty())
+            brightness.insert(identifier, value);
+    }
+    return brightness;
+}
+
+void PowerSavePlan::applyBrightnessValues(const QMap<QString, double> &brightness)
+{
+    auto *screen = m_powerManager ? m_powerManager->screenController() : nullptr;
+    if (!screen || !screen->supportsBrightness())
+        return;
+
+    for (int index = 0; index < screen->outputCount(); ++index) {
+        const auto it = brightness.constFind(screen->outputIdentifier(index));
+        if (it != brightness.constEnd())
+            screen->setBrightness(index, it.value());
+    }
+}
+
 void PowerSavePlan::loadPowerSavingBrightness(const QString &data)
 {
     m_brightnessState.clear();
@@ -465,11 +544,10 @@ void PowerSavePlan::loadPowerSavingBrightness(const QString &data)
         const QString monitor = object.value(QStringLiteral("MonitorName")).toString();
         if (monitor.isEmpty())
             continue;
-        m_brightnessState.insert(monitor, {
-            object.value(QStringLiteral("BrightnessSaved")).toDouble(),
-            object.value(QStringLiteral("BrightnessLatest")).toDouble(),
-            object.value(QStringLiteral("ManuallyModified")).toBool()
-        });
+        m_brightnessState.insert(monitor,
+                                 { object.value(QStringLiteral("BrightnessSaved")).toDouble(),
+                                   object.value(QStringLiteral("BrightnessLatest")).toDouble(),
+                                   object.value(QStringLiteral("ManuallyModified")).toBool() });
     }
 }
 
@@ -477,12 +555,10 @@ void PowerSavePlan::savePowerSavingBrightness()
 {
     QJsonArray array;
     for (auto it = m_brightnessState.cbegin(); it != m_brightnessState.cend(); ++it) {
-        array.append(QJsonObject {
-            { QStringLiteral("MonitorName"), it.key() },
-            { QStringLiteral("BrightnessSaved"), it->saved },
-            { QStringLiteral("BrightnessLatest"), it->latest },
-            { QStringLiteral("ManuallyModified"), it->manuallyModified }
-        });
+        array.append(QJsonObject{ { QStringLiteral("MonitorName"), it.key() },
+                                  { QStringLiteral("BrightnessSaved"), it->saved },
+                                  { QStringLiteral("BrightnessLatest"), it->latest },
+                                  { QStringLiteral("ManuallyModified"), it->manuallyModified } });
     }
     const QString data = QString::fromUtf8(QJsonDocument(array).toJson(QJsonDocument::Compact));
     m_powerManager->persist(kSaveBrightnessWhilePsm, data);
@@ -525,16 +601,24 @@ void PowerSavePlan::onPowerSavingModeEnabledChanged(bool enabled)
     if (m_powerManager)
         m_powerManager->persist(kPowerSavingModeEnabled, enabled);
 
-    if (enabled && m_powerManager && !m_powerManager->useWayland()
-        && m_powerManager->isSessionActive()
-        && !(m_powerManager->hasAmbientLightSensor()
-             && m_powerManager->ambientLightAdjustBrightness())) {
-        m_lastBrightness = m_powerManager->displayBrightness();
-        m_brightnessState.clear();
-        for (auto it = m_lastBrightness.cbegin(); it != m_lastBrightness.cend(); ++it)
-            m_brightnessState.insert(it.key(), {it.value(), 0, false});
-        savePowerSavingBrightness();
-        m_psmEnabledGrace.restart();
+    if (enabled && m_powerManager && m_powerManager->isSessionActive()) {
+        if (m_powerManager->useWayland()) {
+            if (m_brightnessState.isEmpty()) {
+                m_lastBrightness = waylandBrightness();
+                for (auto it = m_lastBrightness.cbegin(); it != m_lastBrightness.cend(); ++it)
+                    m_brightnessState.insert(it.key(), { it.value(), 0, false });
+                savePowerSavingBrightness();
+                m_psmEnabledGrace.restart();
+            }
+        } else if (!(m_powerManager->hasAmbientLightSensor()
+                     && m_powerManager->ambientLightAdjustBrightness())) {
+            m_lastBrightness = m_powerManager->displayBrightness();
+            m_brightnessState.clear();
+            for (auto it = m_lastBrightness.cbegin(); it != m_lastBrightness.cend(); ++it)
+                m_brightnessState.insert(it.key(), { it.value(), 0, false });
+            savePowerSavingBrightness();
+            m_psmEnabledGrace.restart();
+        }
     }
 
     if (enabled)
@@ -624,22 +708,18 @@ void PowerSavePlan::applyBrightnessDrop()
         return;
     }
     if (m_powerSavingBrightness.isEmpty()) {
-        for (int i = 0; i < screen->outputCount(); ++i) {
-            const double brightness = screen->brightness(i);
-            if (brightness >= 0.0)
-                m_powerSavingBrightness.insert(QString::number(i), brightness);
-        }
+        for (auto it = m_brightnessState.cbegin(); it != m_brightnessState.cend(); ++it)
+            m_powerSavingBrightness.insert(it.key(), it->saved);
+        if (m_powerSavingBrightness.isEmpty())
+            m_powerSavingBrightness = waylandBrightness();
     }
-    const double ratio = std::clamp(1.0 - static_cast<double>(m_psmDrop) / 100.0,
-                                    0.1, 1.0);
-    for (auto it = m_powerSavingBrightness.cbegin();
-         it != m_powerSavingBrightness.cend(); ++it) {
-        bool ok = false;
-        const int index = it.key().toInt(&ok);
-        if (ok)
-            screen->setBrightness(index, std::clamp(it.value() * ratio, 10.0, 100.0));
-    }
+    const double ratio = std::clamp(1.0 - static_cast<double>(m_psmDrop) / 100.0, 0.1, 1.0);
+    QMap<QString, double> reduced;
+    for (auto it = m_powerSavingBrightness.cbegin(); it != m_powerSavingBrightness.cend(); ++it)
+        reduced.insert(it.key(), std::clamp(it.value() * ratio, 0.1, 1.0));
+    applyBrightnessValues(reduced);
 }
+
 void PowerSavePlan::restorePowerSavingBrightness()
 {
     if (!m_powerManager)
@@ -649,14 +729,17 @@ void PowerSavePlan::restorePowerSavingBrightness()
         return;
 
     auto *screen = m_powerManager->screenController();
-    if (screen && screen->supportsBrightness()) {
-        for (auto it = m_powerSavingBrightness.cbegin();
-             it != m_powerSavingBrightness.cend(); ++it) {
-            bool ok = false;
-            const int index = it.key().toInt(&ok);
-            if (ok)
-                screen->setBrightness(index, it.value());
-        }
+    if (!screen || !screen->supportsBrightness()) {
+        m_powerSavingBrightness.clear();
+        return;
     }
+    QMap<QString, double> saved;
+    for (auto it = m_powerSavingBrightness.cbegin(); it != m_powerSavingBrightness.cend(); ++it)
+        saved.insert(it.key(), it.value());
+    if (saved.isEmpty()) {
+        for (auto it = m_brightnessState.cbegin(); it != m_brightnessState.cend(); ++it)
+            saved.insert(it.key(), it->saved);
+    }
+    applyBrightnessValues(saved);
     m_powerSavingBrightness.clear();
 }
