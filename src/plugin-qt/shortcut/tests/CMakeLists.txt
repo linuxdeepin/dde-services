@@ -287,13 +287,13 @@ if (XVFB_RUN_EXECUTABLE)
     add_test(
         NAME shortcut-x11recordmonitor
         COMMAND ${XVFB_RUN_EXECUTABLE} -a
-                -s "-screen 0 1280x1024x24 +extension RECORD"
+                -s "-screen 0 1280x1024x24 +extension RECORD -noreset"
                 $<TARGET_FILE:tst-x11recordmonitor>
     )
     add_test(
         NAME shortcut-x11grabresilientshortcuts
         COMMAND ${XVFB_RUN_EXECUTABLE} -a
-                -s "-screen 0 1280x1024x24 +extension RECORD"
+                -s "-screen 0 1280x1024x24 +extension RECORD -noreset"
                 $<TARGET_FILE:tst-x11grabresilientshortcuts>
     )
 else()
@@ -442,7 +442,9 @@ target_link_libraries(tst-x11shortcutcapture PRIVATE
 )
 if (XVFB_RUN_EXECUTABLE)
     add_test(NAME shortcut-x11shortcutcapture
-        COMMAND ${XVFB_RUN_EXECUTABLE} -a $<TARGET_FILE:tst-x11shortcutcapture>
+        COMMAND ${XVFB_RUN_EXECUTABLE} -a
+                -s "-screen 0 1280x1024x24 -noreset"
+                $<TARGET_FILE:tst-x11shortcutcapture>
     )
     set_tests_properties(shortcut-x11shortcutcapture PROPERTIES TIMEOUT 10)
 endif()
